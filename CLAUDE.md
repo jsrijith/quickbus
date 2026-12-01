@@ -35,6 +35,8 @@ The watch has no internet. Phone-side PebbleKit JS (`src/pkjs/`) calls LTA DataM
 - Keep pure logic (parsing, time formatting, message packing, distances) in its own modules, apart from I/O, and test it on the PC.
 - The phone sends arrival times as epoch seconds, and the watch works out the minutes from its own clock.
 - In C, each module has one job and a header: UI code never calls AppMessage, and comms code never touches layers.
+- C folders: `util/` and `model/` are pure (no `<pebble.h>`, tested on the PC), `ui/` holds windows, `comms/` holds AppMessage, and `main.c` wires them together. Include other files by their path from `src/c/`, such as `"model/arrivals.h"` (`wscript` adds `src/c` to the include path).
+- Windows read data that the caller owns, and are told to redraw with a `*_refresh()` call. A window subscribes to the tick timer in `appear` and unsubscribes in `disappear`.
 - Message keys are defined once, in `package.json` `messageKeys`.
 
 ## Secrets

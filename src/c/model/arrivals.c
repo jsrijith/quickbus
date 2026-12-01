@@ -1,0 +1,40 @@
+#include "model/arrivals.h"
+
+#include <stddef.h>
+#include <string.h>
+
+// Copies as much of `src` as fits, always ending in a NUL.
+static void copy_text(char *dst, size_t size, const char *src) {
+  if (src == NULL) {
+    src = "";
+  }
+  strncpy(dst, src, size - 1);
+  dst[size - 1] = '\0';
+}
+
+void arrivals_init(StopArrivals *a, const char *stop_code, const char *stop_name) {
+  memset(a, 0, sizeof *a);
+  copy_text(a->stop_code, sizeof a->stop_code, stop_code);
+  copy_text(a->stop_name, sizeof a->stop_name, stop_name);
+}
+
+BusRow *arrivals_add(StopArrivals *a, const char *service) {
+  if (a->count >= MAX_BUS_ROWS) {
+    return NULL;
+  }
+  BusRow *row = &a->rows[a->count++];
+  memset(row, 0, sizeof *row);
+  copy_text(row->service, sizeof row->service, service);
+  return row;
+}
+
+int arrivals_count(const StopArrivals *a) {
+  return a->count;
+}
+
+const BusRow *arrivals_row(const StopArrivals *a, int index) {
+  if (index < 0 || index >= a->count) {
+    return NULL;
+  }
+  return &a->rows[index];
+}
