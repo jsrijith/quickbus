@@ -1,0 +1,67 @@
+# Build check: on every push to main and every pull request, runs the tests and builds the app
+# on a clean GitHub machine, so a broken commit shows a red cross beside it. The .pbw it builds
+# is kept for 14 days as a download on the run's page. Nothing is published.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # a "Run workflow" button in the Actions tab
+
+# The token this workflow gets can read the code and nothing else.
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the older run; pushes to main all finish.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PEBBLE_TOOL_VERSION: "5.3.0"
+  PEBBLE_SDK_VERSION: "4.44"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # A run takes a few minutes; this only stops a stuck one holding the machine for hours.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      # The SDK keeps a Python environment of its own, tied to this exact Python.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install pebble-tool
+        run: pip install "pebble-tool==${PEBBLE_TOOL_VERSION}"
+
+      # The SDK and its ARM toolchain are about 700 MB. Kept between runs until the version
+      # changes, so only the first run downloads them.
+      - name: Cache the Pebble SDK
+        id: sdk-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pebble-sdk/SDKs
+          key: pebble-sdk-${{ env.PEBBLE_SDK_VERSION }}-py3.13-${{ runner.os }}
+
+      # Installing prints the Pebble terms of use and SDK licence; it asks nothing.
+      - name: Install the Pebble SDK
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        run: pebble sdk install "${PEBBLE_SDK_VERSION}"
+
+      # Also run by the build's gate (wscript); a step of its own so a test failure reads as one.
+      - name: Tests
+        run: scripts/check.sh
+
+      - name: Build the app
+        run: pebble build
+
+      - name: Keep the .pbw
+        uses: actions/upload-artifact@v7
+        with:
+          name: quickbus-${{ github.sha }}
+          path: build/quickbus.pbw
+          retention-days: 14

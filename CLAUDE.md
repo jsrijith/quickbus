@@ -62,4 +62,13 @@ The source is LTA's API User Guide (version 6.11, 30 Oct 2026), section 2.1:
 - Every change goes on a branch (one per milestone or fix), never on `main`.
 - Commits are `type(scope): summary`, where type is `feat`, `fix`, `docs`, `ci`, `build` or `chore`.
 - Verify (build, emulator, watch), then `git merge --ff-only` into local `main`.
-- Ask before any push.
+- Ask before any push. The repo is public: never force-push, and keep personal data (your own stops, keys, IPs) out of commits and fixtures.
+- `docs/images/icon.png` is the picture the Pebble phone app loads (`images.list` in `package.json`), from `main` on GitHub: don't move or rename it.
+
+## CI and releases
+
+- `.github/workflows/build.yml` runs the tests and `pebble build` on every push to `main` and every pull request, and keeps the `.pbw` for 14 days on the run's page. Both workflows pin pebble-tool and the SDK version at their top; change them together, with the local install.
+- **Version:** `package.json`'s `version`, in semantic versioning; the watch allows each number up to 255. `scripts/release.sh` (`--dry-run` to preview) raises it from the commit prefixes since the last `v*` tag (`fix:` the patch, `feat:` the minor, a breaking change the major, or the minor before 1.0), renames `## Unreleased` in `CHANGELOG.md` to the version, commits and tags on `main` (its one exception to branching), and never pushes. So a change people will notice is `feat:` or `fix:`, and anything else isn't.
+- Before a release, write what's new for users under `## Unreleased` in `CHANGELOG.md`.
+- `git push --follow-tags` starts `.github/workflows/release.yml`, which builds `quickbus.pbw` from the tag on GitHub, fills `.github/release-notes.md` with `scripts/release_notes.py`, and creates a **draft** release for the user to publish. Never upload a local build to a release, and never move or delete a published tag.
+- Wait for the previous push's Build run to pass before pushing a release tag.

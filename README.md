@@ -43,7 +43,7 @@ Choose up to four bus stops and the buses you take from each. Open QuickBus and 
 
 ## Installing
 
-1. On your phone, open the project's **Releases** page on GitHub and download the latest `quickbus.pbw`.
+1. On your phone, open the project's **[Releases](https://github.com/jsrijith/quickbus/releases/latest)** page on GitHub and download the latest `quickbus.pbw`.
 2. Open the downloaded file and choose the **Pebble** app. The app installs QuickBus on your watch.
 3. When asked, allow QuickBus to reach **datamall2.mytransport.sg** (for bus times) and to use your **location** (for Nearby only).
 
@@ -213,9 +213,11 @@ The screenshots in `docs/images/` come from the emulator (`pebble screenshot`), 
 | `src/c/` | The watch app: `main.c`, plus `ui/`, `model/`, `comms/`, `storage/` and `util/` |
 | `src/pkjs/` | The phone side, including the settings page (`config.js`, `config_style.js`) |
 | `tests/` | Watch tests (`c/`), phone tests (`pkjs/`), and shared fixtures (`fixtures/`) |
-| `scripts/` | `check.sh` (all tests), the live LTA scripts, `add_border.py` for screenshots, and `menu_icon.py`, which draws the launcher icon and the README's copies |
-| `package.json` | App name, watch platform, message keys and permissions |
+| `scripts/` | `check.sh` (all tests), the live LTA scripts, `add_border.py` for screenshots, `menu_icon.py`, which draws the launcher icon and the README's copies, and `release.sh` and `release_notes.py` for releases |
+| `package.json` | App name, version, watch platform, message keys and permissions |
 | `wscript` | The build, which runs the tests first |
+| `.github/` | The build check and release workflows, and the release notes' template |
+| `CHANGELOG.md` | What's new in each release |
 
 ### Contributing
 
@@ -225,6 +227,15 @@ The screenshots in `docs/images/` come from the emulator (`pebble screenshot`), 
 4. Write commit messages as `type(scope): summary`, where the type is `feat`, `fix`, `docs`, `build`, `ci` or `chore`.
 
 Never commit an LTA key, including in fixtures or scripts.
+
+GitHub runs the tests and builds the app for every push to `main` and every pull request (the **Build** workflow); each run's page keeps its `quickbus.pbw` for 14 days.
+
+### Releasing
+
+1. Write what's new for users under `## Unreleased` in `CHANGELOG.md`, and commit it.
+2. On `main`, run `scripts/release.sh` (or `scripts/release.sh --dry-run` first). It works out the next version from the commit types since the last release (`fix:` raises the patch number, `feat:` the minor), updates `package.json` and the changelog, commits and tags. Nothing is pushed.
+3. Run `git push --follow-tags`. GitHub's **Release** workflow builds `quickbus.pbw` from the tag and creates a draft release with notes and the file's SHA-256.
+4. Read the draft on the Releases page, then publish it.
 
 ## Licence and data attribution
 
