@@ -56,13 +56,12 @@ function readResponse(status, body) {
   }
 }
 
-// Fetches the arrivals at one stop, then calls callback(error, data) once.
-// options: { Xhr, timeoutMs }.
-function getBusArrival(apiKey, stopCode, callback, options) {
+// Fetches any DataMall URL with the key, then calls callback(error, data)
+// once. options: { Xhr, timeoutMs }.
+function getJson(apiKey, url, callback, options) {
   options = options || {};
-  var bad = checkArrivalInput(apiKey, stopCode);
-  if (bad) {
-    callback(bad, null);
+  if (!apiKey) {
+    callback({ kind: 'no-key' }, null);
     return;
   }
 
@@ -74,13 +73,11 @@ function getBusArrival(apiKey, stopCode, callback, options) {
     }
   }
 
-  var request = arrivalRequest(apiKey, stopCode);
   var Xhr = options.Xhr || XMLHttpRequest;
   var xhr = new Xhr();
-  xhr.open('GET', request.url);
-  for (var name in request.headers) {
-    xhr.setRequestHeader(name, request.headers[name]);
-  }
+  xhr.open('GET', url);
+  xhr.setRequestHeader('AccountKey', apiKey);
+  xhr.setRequestHeader('accept', 'application/json');
   xhr.timeout = options.timeoutMs || DEFAULT_TIMEOUT_MS;
   xhr.onload = function () {
     var result = readResponse(xhr.status, xhr.responseText);
@@ -91,9 +88,21 @@ function getBusArrival(apiKey, stopCode, callback, options) {
   xhr.send();
 }
 
+// Fetches the arrivals at one stop, then calls callback(error, data) once.
+// options: { Xhr, timeoutMs }.
+function getBusArrival(apiKey, stopCode, callback, options) {
+  var bad = checkArrivalInput(apiKey, stopCode);
+  if (bad) {
+    callback(bad, null);
+    return;
+  }
+  getJson(apiKey, arrivalRequest(apiKey, stopCode).url, callback, options);
+}
+
 module.exports = {
   arrivalRequest: arrivalRequest,
   checkArrivalInput: checkArrivalInput,
   readResponse: readResponse,
+  getJson: getJson,
   getBusArrival: getBusArrival,
 };

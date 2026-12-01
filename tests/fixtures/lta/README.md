@@ -13,3 +13,7 @@ Guide (version 6.11, section 2.1):
 
 Real responses saved with `scripts/lta_arrivals.js --save <name>` go in
 `recorded/`. They hold no key, but check before committing one.
+
+`bus_stops_page.json` is in the shape of `BusStops` (section 2.4): the
+first three stops of the list, as an OData `value` array. The real list
+comes in pages of 500, fetched with `$skip`.

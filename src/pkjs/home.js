@@ -12,6 +12,16 @@ var NOTES = {
   NO_SLOTS: 'Choose your stops in the phone settings',
 };
 
+// A slot or searched stop whose code LTA's stop list doesn't have.
+var UNKNOWN_STOP = 'Unknown stop code';
+
+// Whether `code` is surely not a stop: only when the stop list is loaded and
+// LTA listed no buses there. index: stops.makeIndex(), or missing.
+function isUnknownStop(index, code, data) {
+  var services = data && data.Services instanceof Array ? data.Services : [];
+  return Boolean(index && index.count > 0 && services.length === 0 && !index.find(code));
+}
+
 // A short line for a slot (the watch keeps 31 characters).
 function describeError(error) {
   switch (error && error.kind) {
@@ -33,6 +43,7 @@ function rowsWithoutTimes(slot) {
 
 // settings: from settings.load(). getBusArrival(key, code, callback): lta.js.
 // send(message): queue a message for the watch.
+// options.index: LTA's stop list (stops.makeIndex), to spot unknown codes.
 // options.placeholders: first send every slot with its chosen buses and no
 // times (on launch), so the watch has the slots before LTA answers. The
 // watch's own status line says it's loading.
@@ -74,7 +85,8 @@ function refresh(settings, getBusArrival, send, options) {
         code: slot.code,
         name: slot.name,
         rows: error ? rowsWithoutTimes(slot) : parseArrivals(data, slot.services),
-        note: error ? describeError(error) : '',
+        note: error ? describeError(error)
+                    : isUnknownStop(options.index, slot.code, data) ? UNKNOWN_STOP : '',
       }));
     });
   });
@@ -83,6 +95,8 @@ function refresh(settings, getBusArrival, send, options) {
 
 module.exports = {
   NOTES: NOTES,
+  UNKNOWN_STOP: UNKNOWN_STOP,
+  isUnknownStop: isUnknownStop,
   describeError: describeError,
   refresh: refresh,
 };

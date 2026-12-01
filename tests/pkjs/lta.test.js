@@ -105,3 +105,22 @@ test('getBusArrival answers only once, whatever the request does', () => {
   made[0].respond(200, '{}');
   assert.strictEqual(calls, 1);
 });
+
+test('getJson fetches any DataMall URL with the key, the same way', () => {
+  const { FakeXhr, made } = fakeXhrClass();
+  let result = null;
+  const url = 'https://datamall2.mytransport.sg/ltaodataservice/BusStops?$skip=500';
+  lta.getJson(KEY, url, (error, data) => { result = { error, data }; }, { Xhr: FakeXhr });
+  assert.strictEqual(made[0].url, url);
+  assert.strictEqual(made[0].headers.AccountKey, KEY);
+  made[0].respond(200, '{"value":[]}');
+  assert.deepStrictEqual(result, { error: null, data: { value: [] } });
+});
+
+test('getJson without a key asks nothing', () => {
+  const { FakeXhr, made } = fakeXhrClass();
+  let error = null;
+  lta.getJson('', 'https://example.invalid/', (e) => { error = e; }, { Xhr: FakeXhr });
+  assert.strictEqual(made.length, 0);
+  assert.deepStrictEqual(error, { kind: 'no-key' });
+});

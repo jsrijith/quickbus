@@ -9,6 +9,7 @@ var protocol = require('./protocol');
 var search = require('./search');
 var createSender = require('./sender').createSender;
 var settings = require('./settings');
+var stops = require('./stops');
 
 // Clay builds the settings page. autoHandleEvents is off so that Clay never
 // sends the form to the watch: the LTA key must stay on the phone.
@@ -25,6 +26,40 @@ var sender = createSender(
   }
 );
 
+// LTA's stop list, in memory. Loaded from the phone's storage at launch, and
+// downloaded in the background when missing or a week old.
+var stopIndex = stops.makeIndex([]);
+var stopsDownloading = false;
+
+function loadStops() {
+  var saved = stops.load(localStorage, Date.now());
+  if (saved.stops.length > 0) {
+    stopIndex = stops.makeIndex(saved.stops);
+  }
+  return saved.stale;
+}
+
+function downloadStops() {
+  var apiKey = settings.load(localStorage).apiKey;
+  if (stopsDownloading || !apiKey) {
+    return;
+  }
+  stopsDownloading = true;
+  var started = Date.now();
+  stops.download(apiKey, lta.getJson, function (error, list) {
+    stopsDownloading = false;
+    if (error) {
+      console.log('Stop list download failed: ' + error.kind);
+      return;
+    }
+    stopIndex = stops.makeIndex(list);
+    var stored = stops.save(localStorage, list, Date.now());
+    console.log('Stop list: ' + list.length + ' stops, ' + stops.pack(list).length +
+                ' characters, in ' + (Date.now() - started) + ' ms; ' +
+                (stored ? 'saved on the phone' : 'too big to save, kept for this session'));
+  });
+}
+
 var cancelRefresh = function () {};
 var cancelSearch = function () {};
 
@@ -36,7 +71,8 @@ function searchStop(code) {
     settings.load(localStorage),
     code,
     lta.getBusArrival,
-    function (message) { sender.enqueue([message]); }
+    function (message) { sender.enqueue([message]); },
+    stopIndex
   );
 }
 
@@ -48,7 +84,7 @@ function refreshHome(placeholders) {
     settings.load(localStorage),
     lta.getBusArrival,
     function (message) { sender.enqueue([message]); },
-    { placeholders: placeholders }
+    { placeholders: placeholders, index: stopIndex }
   );
 }
 
@@ -57,7 +93,12 @@ function refreshHome(placeholders) {
 // round trip over Bluetooth: that's the one-click path.
 Pebble.addEventListener('ready', function () {
   console.log('QuickBus phone side ready');
+  var stale = loadStops();
   refreshHome(true);
+  // After the home screen's requests, so it never waits for the stop list.
+  if (stale) {
+    downloadStops();
+  }
 });
 
 // The watch asked: the home screen again (Select, or every 30 seconds; its
@@ -90,4 +131,7 @@ Pebble.addEventListener('webviewclosed', function (e) {
     console.log('Settings: ' + problem);
   });
   refreshHome(true);
+  if (stopIndex.count === 0) {
+    downloadStops();  // the key may have only just been added
+  }
 });

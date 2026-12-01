@@ -74,3 +74,39 @@ test('cancelling ignores a late answer', () => {
 test('every note fits the watch (31 characters)', () => {
   for (const note of Object.values(search.NOTES)) assert.ok(note.length <= 31, note);
 });
+
+// A stop index as stops.makeIndex() builds it.
+const INDEX = {
+  count: 2,
+  find: (code) => ({ '83139': { name: 'Opp Blk 1' }, '01012': { name: 'Hotel Grand Pacific' } })[code] || null,
+};
+
+function runWithIndex(code, index) {
+  const requests = [];
+  const sent = [];
+  search.searchStop({ apiKey: KEY, slots: [] }, code,
+    (key, stopCode, callback) => requests.push(callback), (m) => sent.push(m), index);
+  return { requests, sent };
+}
+
+test('the stop\'s name comes from LTA\'s stop list', () => {
+  const { requests, sent } = runWithIndex('83139', INDEX);
+  requests[0](null, fixture('busy_stop'));
+  assert.strictEqual(sent[0].StopName, 'Opp Blk 1');
+});
+
+test('a code not in the stop list, with no buses, is an unknown stop', () => {
+  const { requests, sent } = runWithIndex('99999', INDEX);
+  requests[0](null, fixture('no_services'));
+  assert.strictEqual(sent[0].Note, 'Unknown stop code');
+  assert.strictEqual(sent[0].StopName, '');
+});
+
+test('a known stop with no buses still says so, and without a stop list nothing is unknown', () => {
+  let r = runWithIndex('83139', INDEX);
+  r.requests[0](null, fixture('no_services'));
+  assert.strictEqual(r.sent[0].Note, search.NOTES.NO_BUSES);
+  r = runWithIndex('99999', { count: 0, find: () => null });
+  r.requests[0](null, fixture('no_services'));
+  assert.strictEqual(r.sent[0].Note, search.NOTES.NO_BUSES);
+});

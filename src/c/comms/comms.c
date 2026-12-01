@@ -87,6 +87,11 @@ static void handle_result(DictionaryIterator *iter) {
     return;
   }
   StopArrivals *stop = &s_searched->stops[0];
+  // The phone fills in the name from LTA's stop list when it has one.
+  const char *name = tuple_text(dict_find(iter, MESSAGE_KEY_StopName));
+  if (name != NULL && name[0] != '\0') {
+    arrivals_set_name(stop, name);
+  }
   if (!rows_unpack(stop, rows->value->data, rows->length)) {
     APP_LOG(APP_LOG_LEVEL_WARNING, "Result: malformed rows (%d bytes)", (int)rows->length);
   }

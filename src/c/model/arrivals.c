@@ -28,6 +28,10 @@ BusRow *arrivals_add(StopArrivals *a, const char *service) {
   return row;
 }
 
+void arrivals_set_name(StopArrivals *a, const char *name) {
+  copy_text(a->stop_name, sizeof a->stop_name, name);
+}
+
 void arrivals_set_note(StopArrivals *a, const char *note) {
   copy_text(a->note, sizeof a->note, note);
 }

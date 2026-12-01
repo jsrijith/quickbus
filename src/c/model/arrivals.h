@@ -55,6 +55,9 @@ void arrivals_init(StopArrivals *a, const char *stop_code, const char *stop_name
 // all MAX_BUS_ROWS are used.
 BusRow *arrivals_add(StopArrivals *a, const char *service);
 
+// Renames the stop, keeping its rows. Cut to fit.
+void arrivals_set_name(StopArrivals *a, const char *name);
+
 // Sets the problem line shown above the buses. NULL or "" for none; cut to fit.
 void arrivals_set_note(StopArrivals *a, const char *note);
 

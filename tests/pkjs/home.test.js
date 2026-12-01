@@ -113,3 +113,15 @@ test('each error has a short message that fits the watch', () => {
   }
   for (const note of Object.values(home.NOTES)) assert.ok(note.length <= 47, note);
 });
+
+test('a slot whose code isn\'t in LTA\'s stop list, with no buses, says so', () => {
+  const index = { count: 1, find: (code) => (code === '11111' ? { name: 'Known' } : null) };
+  const lta = fakeLta();
+  const sent = [];
+  home.refresh(SETTINGS, lta.get, (m) => sent.push(m), { index });
+  const empty = { Services: [] };
+  lta.answer(0, null, empty);  // 11111: known, nothing running
+  lta.answer(1, null, empty);  // 22222: not a stop
+  assert.strictEqual(sent[0].Note, '');
+  assert.strictEqual(sent[1].Note, 'Unknown stop code');
+});

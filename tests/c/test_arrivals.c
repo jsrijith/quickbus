@@ -133,7 +133,19 @@ static void test_upcoming_skips_gone_buses(void) {
   CHECK_INT(arrivals_upcoming(&edge, now, index), 1);
 }
 
+static void test_set_name(void) {
+  StopArrivals a;
+  arrivals_init(&a, "83139", "Bus stop");
+  arrivals_add(&a, "10");
+  arrivals_set_name(&a, "Opp Blk 1");
+  CHECK_STR(a.stop_name, "Opp Blk 1");
+  CHECK_INT(arrivals_count(&a), 1);  // rows kept
+  arrivals_set_name(&a, "A name far too long to fit in the space a name has");
+  CHECK_INT(strlen(a.stop_name), sizeof a.stop_name - 1);
+}
+
 int main(void) {
+  test_set_name();
   test_upcoming_skips_gone_buses();
   test_note();
   test_clear_rows_keeps_the_stop();

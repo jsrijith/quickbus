@@ -4,7 +4,8 @@
 
 var protocol = require('./protocol');
 var lta = require('./lta');
-var describeError = require('./home').describeError;
+var home = require('./home');
+var describeError = home.describeError;
 var parseArrivals = require('./parse').parseArrivals;
 
 // Short lines for the stop (the watch keeps 31 characters).
@@ -15,16 +16,21 @@ var NOTES = {
 };
 
 // settings: from settings.load(). getBusArrival(key, code, callback): lta.js.
-// send(message): queue a message for the watch. Returns cancel(): an answer
-// that arrives after it is ignored, so an older search can't overwrite a newer.
-function searchStop(settings, code, getBusArrival, send) {
+// send(message): queue a message for the watch. index: LTA's stop list
+// (stops.makeIndex), for the stop's name and to spot unknown codes; may be
+// missing. Returns cancel(): an answer that arrives after it is ignored, so an
+// older search can't overwrite a newer.
+function searchStop(settings, code, getBusArrival, send, index) {
   var cancelled = false;
   function cancel() {
     cancelled = true;
   }
+  var known = index ? index.find(String(code)) : null;
   function answer(rows, note) {
     if (!cancelled) {
-      send(protocol.resultMessage({ code: String(code), name: '', rows: rows, note: note }));
+      send(protocol.resultMessage({
+        code: String(code), name: known ? known.name : '', rows: rows, note: note,
+      }));
     }
   }
 
@@ -40,7 +46,11 @@ function searchStop(settings, code, getBusArrival, send) {
       return;
     }
     var rows = parseArrivals(data, []);
-    answer(rows, rows.length ? '' : NOTES.NO_BUSES);
+    if (home.isUnknownStop(index, String(code), data)) {
+      answer(rows, home.UNKNOWN_STOP);
+    } else {
+      answer(rows, rows.length ? '' : NOTES.NO_BUSES);
+    }
   });
   return cancel;
 }
