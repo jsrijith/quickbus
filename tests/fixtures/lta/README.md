@@ -12,7 +12,9 @@ Guide (version 6.11, section 2.1):
   during maintenance.
 
 Real responses saved with `scripts/lta_arrivals.js --save <name>` go in
-`recorded/`. They hold no key, but check before committing one.
+`recorded/`. They hold no key, but check before committing one, and record
+well-known public stops (such as `01012`, Hotel Grand Pacific), never your
+own home or work stop: a stop code says where someone goes.
 
 `bus_stops_page.json` is in the shape of `BusStops` (section 2.4): the
 first three stops of the list, as an OData `value` array. The real list
