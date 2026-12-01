@@ -5,9 +5,9 @@ Singapore bus arrival times on your Pebble Time 2, in one click.
 Choose up to four bus stops and the buses you take from each. Open QuickBus and your stops are on screen at once, with live arrival times from the Land Transport Authority (LTA). Nearby stops, bookmarks and a search by stop code are one button away.
 
 <p>
-  <img src="docs/images/home.png" alt="Home screen: two stops with their buses and next arrival times" width="200">
-  <img src="docs/images/stop.png" alt="A bookmarked stop with every bus that calls there" width="200">
-  <img src="docs/images/nearby.png" alt="Nearby: the closest stops with their distance" width="200">
+  <img src="docs/images/home.png" alt="Home screen: two stops with their buses and next arrival times" width="212">
+  <img src="docs/images/stop.png" alt="A bookmarked stop with every bus that calls there" width="212">
+  <img src="docs/images/nearby.png" alt="Nearby: the closest stops with their distance" width="212">
 </p>
 
 ## Contents
@@ -88,9 +88,9 @@ From the home screen, **Up** once and then **Select** opens the **More** menu.
 
 ### Reading a bus row
 
-<img src="docs/images/home.png" alt="Home screen" width="200" align="right">
+<img src="docs/images/home.png" alt="Home screen" width="212" align="right">
 
-Each row shows the service number, then the next three buses in minutes. The first is larger.
+Each row shows the service number, then the next three buses in minutes.
 
 - **Arr**: arriving, under a minute away.
 - **8**: eight minutes away (minutes are rounded down, as LTA recommends).
@@ -106,8 +106,8 @@ The thin line under the clock shows the state of the times: **Loading...**, **Up
 ### More: Nearby, Bookmarks and Search
 
 <p>
-  <img src="docs/images/more.png" alt="The More menu" width="200">
-  <img src="docs/images/search.png" alt="Search by code: the digit picker" width="200">
+  <img src="docs/images/more.png" alt="The More menu" width="212">
+  <img src="docs/images/search.png" alt="Search by code: the digit picker" width="212">
 </p>
 
 - **Nearby** lists the closest stops within 1 km, with their distance. Select one to see its buses. The first time, the phone downloads LTA's list of bus stops, which takes a few seconds.
@@ -187,6 +187,8 @@ node scripts/lta_arrivals.js 01012 10,14   # live arrivals at a stop
 node scripts/lta_stops.js                  # download LTA's stop list and report its size
 ```
 
+The screenshots in `docs/images/` come from the emulator (`pebble screenshot`), framed with `python3 scripts/add_border.py <in.png> <out.png>`.
+
 ### How it fits together
 
 ```
@@ -211,7 +213,7 @@ node scripts/lta_stops.js                  # download LTA's stop list and report
 | `src/c/` | The watch app: `main.c`, plus `ui/`, `model/`, `comms/`, `storage/` and `util/` |
 | `src/pkjs/` | The phone side, including the settings page (`config.js`, `config_style.js`) |
 | `tests/` | Watch tests (`c/`), phone tests (`pkjs/`), and shared fixtures (`fixtures/`) |
-| `scripts/` | `check.sh` (all tests), and the live LTA scripts |
+| `scripts/` | `check.sh` (all tests), the live LTA scripts, and `add_border.py` for screenshots |
 | `package.json` | App name, watch platform, message keys and permissions |
 | `wscript` | The build, which runs the tests first |
 
