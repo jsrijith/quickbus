@@ -279,6 +279,65 @@ static void tick_handler(struct tm *tick_time, TimeUnits changed) {
   }
 }
 
+// --- Buttons ------------------------------------------------------------------
+//
+// The menu's own Up and Down stop at the ends. These wrap instead: Up on the
+// first row goes to the last (on home, More), and Down on the last row goes
+// back to the first. Holding a button scrolls but never wraps, so a long
+// press can't spin round the list.
+
+#define SCROLL_REPEAT_MS 100
+
+static MenuIndex first_row(ArrivalsWindow *w) {
+  const uint16_t sections = get_num_sections(w->menu, w);
+  for (uint16_t s = 0; s < sections; s++) {
+    if (get_num_rows(w->menu, s, w) > 0) {
+      return (MenuIndex){.section = s, .row = 0};
+    }
+  }
+  return (MenuIndex){0, 0};
+}
+
+static MenuIndex last_row(ArrivalsWindow *w) {
+  for (int s = (int)get_num_sections(w->menu, w) - 1; s >= 0; s--) {
+    const uint16_t rows = get_num_rows(w->menu, (uint16_t)s, w);
+    if (rows > 0) {
+      return (MenuIndex){.section = (uint16_t)s, .row = rows - 1};
+    }
+  }
+  return (MenuIndex){0, 0};
+}
+
+static void move(ArrivalsWindow *w, bool up, bool may_wrap) {
+  const MenuIndex before = menu_layer_get_selected_index(w->menu);
+  menu_layer_set_selected_next(w->menu, up, MenuRowAlignCenter, true);
+  const MenuIndex after = menu_layer_get_selected_index(w->menu);
+  if (may_wrap && menu_index_compare(&before, &after) == 0) {
+    menu_layer_set_selected_index(w->menu, up ? last_row(w) : first_row(w),
+                                  MenuRowAlignCenter, true);
+  }
+}
+
+static void up_click(ClickRecognizerRef recognizer, void *context) {
+  move(context, true, !click_recognizer_is_repeating(recognizer));
+}
+
+static void down_click(ClickRecognizerRef recognizer, void *context) {
+  move(context, false, !click_recognizer_is_repeating(recognizer));
+}
+
+static void select_button(ClickRecognizerRef recognizer, void *context) {
+  ArrivalsWindow *w = context;
+  MenuIndex index = menu_layer_get_selected_index(w->menu);
+  select_click(w->menu, &index, w);
+}
+
+static void click_config(void *context) {
+  window_single_repeating_click_subscribe(BUTTON_ID_UP, SCROLL_REPEAT_MS, up_click);
+  window_single_repeating_click_subscribe(BUTTON_ID_DOWN, SCROLL_REPEAT_MS, down_click);
+  window_single_click_subscribe(BUTTON_ID_SELECT, select_button);
+}
+
 // --- Window lifecycle ---------------------------------------------------------
 
 static void window_load(Window *window) {
@@ -313,8 +372,8 @@ static void window_load(Window *window) {
   });
   menu_layer_set_normal_colors(w->menu, GColorWhite, GColorBlack);
   menu_layer_set_highlight_colors(w->menu, GColorPictonBlue, GColorBlack);
-  // Up and Down scroll, Select picks.
-  menu_layer_set_click_config_onto_window(w->menu, window);
+  // Up and Down scroll (wrapping at the ends), Select picks: see Buttons.
+  window_set_click_config_provider_with_context(window, click_config, w);
   layer_add_child(root, menu_layer_get_layer(w->menu));
 }
 
