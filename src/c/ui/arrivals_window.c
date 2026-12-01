@@ -268,7 +268,7 @@ static void window_load(Window *window) {
   w->status_line = text_layer_create(GRect(0, STATUS_BAR_LAYER_HEIGHT, bounds.size.w,
                                            STATUS_LINE_HEIGHT));
   text_layer_set_background_color(w->status_line, GColorOxfordBlue);
-  text_layer_set_text_color(w->status_line, GColorPictonBlue);
+  text_layer_set_text_color(w->status_line, GColorWhite);
   text_layer_set_font(w->status_line, fonts_get_system_font(FONT_KEY_GOTHIC_14));
   text_layer_set_text_alignment(w->status_line, GTextAlignmentCenter);
   layer_add_child(root, text_layer_get_layer(w->status_line));
