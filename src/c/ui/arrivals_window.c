@@ -4,15 +4,15 @@
 
 #include "util/time_fmt.h"
 
-#define HEADER_HEIGHT 28
-#define ROW_HEIGHT 46
+#define HEADER_HEIGHT 22
+#define ROW_HEIGHT 32
 #define NOTE_PADDING 8  // above and below a note's text
 #define MESSAGE_ROW_HEIGHT 96
 #define MORE_ROW_HEIGHT 52
 #define MORE_GAP 8  // space above the More row
 #define SERVICE_WIDTH 70
 #define MARGIN 6
-#define LOAD_BAR_HEIGHT 4
+#define LOAD_BAR_HEIGHT 3
 #define STATUS_LINE_HEIGHT 18
 #define RIBBON_W 9
 #define HOLD_MS 500  // how long a press of Select counts as holding it
@@ -87,7 +87,7 @@ static void draw_stop_header(GContext *ctx, const Layer *cell, const StopArrival
   graphics_context_set_text_color(ctx, GColorWhite);
 
   const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
-  const GRect code_box = GRect(bounds.size.w - 48 - MARGIN, 2, 48, 22);
+  const GRect code_box = GRect(bounds.size.w - 48 - MARGIN, -1, 48, 22);
   graphics_draw_text(ctx, stop->stop_code, font, code_box, GTextOverflowModeFill,
                      GTextAlignmentRight, NULL);
 
@@ -96,7 +96,7 @@ static void draw_stop_header(GContext *ctx, const Layer *cell, const StopArrival
   if (stop->bookmarked) {
     const int x = code_box.origin.x - RIBBON_W - 4;
     const GPoint ribbon[5] = {
-      {x, 6}, {x + RIBBON_W, 6}, {x + RIBBON_W, 20}, {x + RIBBON_W / 2, 15}, {x, 20},
+      {x, 3}, {x + RIBBON_W, 3}, {x + RIBBON_W, 17}, {x + RIBBON_W / 2, 12}, {x, 17},
     };
     GPathInfo info = {.num_points = 5, .points = (GPoint *)ribbon};
     GPath *path = gpath_create(&info);
@@ -106,13 +106,14 @@ static void draw_stop_header(GContext *ctx, const Layer *cell, const StopArrival
     name_right = x - MARGIN;
   }
 
-  const GRect name_box = GRect(MARGIN, 2, name_right - MARGIN, 22);
+  const GRect name_box = GRect(MARGIN, -1, name_right - MARGIN, 22);
   graphics_draw_text(ctx, stop->stop_name, font, name_box,
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
 
-// One bus: its number on the left, then its next three arrivals. The first
-// is larger, and a coloured bar under each time shows how full that bus is.
+// One bus: its number on the left, then its next three arrivals, all the same
+// size so a row stays short; a coloured bar under each time shows how full
+// that bus is.
 // Buses that have gone are skipped, so the later ones move left.
 static void draw_bus_row(GContext *ctx, const Layer *cell, const BusRow *row) {
   const GRect bounds = layer_get_bounds(cell);
@@ -120,8 +121,9 @@ static void draw_bus_row(GContext *ctx, const Layer *cell, const BusRow *row) {
   int upcoming[ARRIVALS_PER_BUS];
   const int count = arrivals_upcoming(row, now, upcoming);
 
-  graphics_draw_text(ctx, row->service, fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD),
-                     GRect(MARGIN, 4, SERVICE_WIDTH, 32), GTextOverflowModeFill,
+  const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+  graphics_draw_text(ctx, row->service, font,
+                     GRect(MARGIN, -1, SERVICE_WIDTH, 28), GTextOverflowModeFill,
                      GTextAlignmentLeft, NULL);
 
   const int times_x = MARGIN + SERVICE_WIDTH;
@@ -131,17 +133,14 @@ static void draw_bus_row(GContext *ctx, const Layer *cell, const BusRow *row) {
     char text[8];
     time_fmt_minutes(bus >= 0 ? row->next[bus] : 0, now, text, sizeof text);
 
-    const bool first = (i == 0);
-    const GRect box = GRect(times_x + i * column_w, first ? 4 : 9, column_w, 32);
-    graphics_draw_text(ctx, text,
-                       fonts_get_system_font(first ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_GOTHIC_18_BOLD),
-                       box, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+    const GRect box = GRect(times_x + i * column_w, -1, column_w, 28);
+    graphics_draw_text(ctx, text, font, box, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 
     const GColor color = load_color(bus >= 0 ? row->load[bus] : BUS_LOAD_UNKNOWN);
     if (!gcolor_equal(color, GColorClear)) {
       graphics_context_set_fill_color(ctx, color);
       graphics_fill_rect(ctx,
-                         GRect(box.origin.x + 8, ROW_HEIGHT - LOAD_BAR_HEIGHT - 5,
+                         GRect(box.origin.x + 8, ROW_HEIGHT - LOAD_BAR_HEIGHT - 3,
                                column_w - 16, LOAD_BAR_HEIGHT),
                          1, GCornersAll);
     }
