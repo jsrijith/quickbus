@@ -13,10 +13,12 @@
 #include "comms/comms.h"
 #include "demo/demo_data.h"
 #include "model/stop_group.h"
+#include "storage/home_cache.h"
 #include "ui/arrivals_window.h"
 #include "ui/code_entry_window.h"
 #include "ui/more_menu_window.h"
 #include "ui/stop_list_window.h"
+#include "util/time_fmt.h"
 
 // static, so they live for the whole app without taking heap. The windows
 // only read them.
@@ -66,9 +68,49 @@ static void open_more(void) {
   });
 }
 
-// --- App lifecycle --------------------------------------------------------------
+// --- Keeping the home screen fresh --------------------------------------------
 
-static void on_home_changed(void) {
+// LTA updates every 20 seconds; asking more often than this only costs battery.
+#define AUTO_REFRESH_MS (30 * 1000)
+
+static AppTimer *s_auto_refresh;
+static time_t s_live_at;  // when live times last arrived; 0 if not yet this launch
+static time_t s_launch_s;
+static uint16_t s_launch_ms;
+
+static int32_t ms_since_launch(void) {
+  time_t s;
+  uint16_t ms;
+  time_ms(&s, &ms);
+  return (int32_t)(s - s_launch_s) * 1000 + (int32_t)ms - (int32_t)s_launch_ms;
+}
+
+static void auto_refresh(void *context);
+
+// (Re)starts the 30-second countdown to the next quiet refresh.
+static void schedule_auto_refresh(void) {
+  if (s_auto_refresh == NULL || !app_timer_reschedule(s_auto_refresh, AUTO_REFRESH_MS)) {
+    s_auto_refresh = app_timer_register(AUTO_REFRESH_MS, auto_refresh, NULL);
+  }
+}
+
+// Every 30 seconds while the app is open. Quiet: no "Updating..." note, so
+// the screen doesn't flicker; the times just change when new ones arrive.
+static void auto_refresh(void *context) {
+  s_auto_refresh = NULL;
+  if (connection_service_peek_pebble_app_connection()) {
+    comms_request_refresh();
+  }
+  schedule_auto_refresh();
+}
+
+static void on_home_changed(bool live) {
+  if (live) {
+    if (s_live_at == 0) {
+      APP_LOG(APP_LOG_LEVEL_INFO, "First live times %d ms after launch", (int)ms_since_launch());
+    }
+    s_live_at = time(NULL);
+  }
   arrivals_window_refresh(s_home);
 }
 
@@ -83,36 +125,62 @@ static void refresh_home(void) {
     stop_group_set_note(&s_home_stops, "Loading...");
   }
   arrivals_window_refresh(s_home);
+  schedule_auto_refresh();
 }
 
-// The line shown before the phone has sent anything.
-static void set_waiting_note(bool phone_connected) {
+// What the home screen says while waiting for the phone: on the whole screen
+// when there are no stops, or on each stop when there are saved ones.
+static void set_waiting_notes(bool phone_connected, time_t saved_at) {
   if (stop_group_count(&s_home_stops) == 0) {
     stop_group_set_note(&s_home_stops, phone_connected ? "Loading..." : "No phone connection");
+    return;
   }
+  if (phone_connected) {
+    stop_group_set_stop_notes(&s_home_stops, "Updating...");
+    return;
+  }
+  char age[16];
+  char note[32];
+  time_fmt_age(saved_at, time(NULL), age, sizeof age);
+  snprintf(note, sizeof note, "No phone. Saved %s", age);
+  stop_group_set_stop_notes(&s_home_stops, note);
 }
 
 // The phone connected or disconnected. When it comes back, its side of the
 // app starts again and sends the slots by itself.
 static void on_phone_connection(bool connected) {
-  set_waiting_note(connected);
+  set_waiting_notes(connected, s_live_at);
   arrivals_window_refresh(s_home);
 }
 
+// --- App lifecycle --------------------------------------------------------------
+
 static void prv_init(void) {
-  // Empty until the phone sends the slots, which it does as soon as it starts.
-  stop_group_init(&s_home_stops);
-  set_waiting_note(connection_service_peek_pebble_app_connection());
+  time_ms(&s_launch_s, &s_launch_ms);
+
+  // The last saved home screen shows at once; the phone's times replace it.
+  time_t saved_at = 0;
+  home_cache_load(&s_home_stops, &saved_at);
+  set_waiting_notes(connection_service_peek_pebble_app_connection(), saved_at);
+
   s_home = arrivals_window_push(&s_home_stops, open_more, refresh_home);
   comms_init(&s_home_stops, on_home_changed);
   connection_service_subscribe((ConnectionHandlers){
     .pebble_app_connection_handler = on_phone_connection,
   });
+  schedule_auto_refresh();
 }
 
 static void prv_deinit(void) {
+  if (s_auto_refresh != NULL) {
+    app_timer_cancel(s_auto_refresh);
+  }
   connection_service_unsubscribe();
   comms_deinit();
+  // Saved only if live times arrived, stamped with when they did.
+  if (s_live_at != 0) {
+    home_cache_save(&s_home_stops, s_live_at);
+  }
   // Every window frees itself when it closes.
 }
 

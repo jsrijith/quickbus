@@ -61,5 +61,13 @@ void arrivals_clear_rows(StopArrivals *a);
 
 int arrivals_count(const StopArrivals *a);
 
+// A bus more than this long past its arrival time has gone.
+#define BUS_GONE_AFTER_S 60
+
+// The buses in `row` still to come at `now`: writes their indexes into
+// `index`, in order, and returns how many. Gone buses and empty slots are
+// left out, so the later buses move up.
+int arrivals_upcoming(const BusRow *row, time_t now, int index[ARRIVALS_PER_BUS]);
+
 // The row at `index`, or NULL when there is none.
 const BusRow *arrivals_row(const StopArrivals *a, int index);

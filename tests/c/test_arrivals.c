@@ -107,7 +107,34 @@ static void test_note(void) {
   CHECK_STR(a.note, "");  // a new stop starts with no note
 }
 
+// Buses more than a minute past have gone: the later ones move up.
+static void test_upcoming_skips_gone_buses(void) {
+  const time_t now = 1764590400;
+  BusRow row = {.service = "10", .next = {now - 200, now - 30, now + 300}};
+  int index[ARRIVALS_PER_BUS];
+
+  CHECK_INT(arrivals_upcoming(&row, now, index), 2);
+  CHECK_INT(index[0], 1);  // 30 s past: still "Arr"
+  CHECK_INT(index[1], 2);
+
+  BusRow all_gone = {.service = "10", .next = {now - 600, now - 120, 0}};
+  CHECK_INT(arrivals_upcoming(&all_gone, now, index), 0);
+
+  BusRow none = {.service = "10"};
+  CHECK_INT(arrivals_upcoming(&none, now, index), 0);
+
+  BusRow fine = {.service = "10", .next = {now + 60, now + 600, now + 900}};
+  CHECK_INT(arrivals_upcoming(&fine, now, index), 3);
+  CHECK_INT(index[0], 0);
+  CHECK_INT(index[2], 2);
+
+  // Exactly a minute past still counts.
+  BusRow edge = {.service = "10", .next = {now - 60, 0, 0}};
+  CHECK_INT(arrivals_upcoming(&edge, now, index), 1);
+}
+
 int main(void) {
+  test_upcoming_skips_gone_buses();
   test_note();
   test_clear_rows_keeps_the_stop();
   test_init();

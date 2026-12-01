@@ -57,7 +57,7 @@ function refresh(settings, getBusArrival, send, options) {
 
   if (options.placeholders) {
     slots.forEach(function (slot, i) {
-      send(protocol.stopMessage(i, slots.length, {
+      send(protocol.loadingMessage(i, slots.length, {
         code: slot.code,
         name: slot.name,
         rows: rowsWithoutTimes(slot),

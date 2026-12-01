@@ -27,6 +27,44 @@ static bool valid(const uint8_t *data, size_t len) {
   return true;
 }
 
+// The length of `s`, looking at no more than `max` bytes (strnlen isn't C99).
+static size_t bounded_len(const char *s, size_t max) {
+  size_t n = 0;
+  while (n < max && s[n] != '\0') {
+    n++;
+  }
+  return n;
+}
+
+static void write_u32_le(uint8_t *p, uint32_t v) {
+  p[0] = (uint8_t)v;
+  p[1] = (uint8_t)(v >> 8);
+  p[2] = (uint8_t)(v >> 16);
+  p[3] = (uint8_t)(v >> 24);
+}
+
+size_t rows_pack(const StopArrivals *stop, uint8_t *out, size_t size) {
+  const int rows = arrivals_count(stop);
+  const size_t len = 1 + (size_t)rows * ROW_BYTES;
+  if (len > size) {
+    return 0;
+  }
+  memset(out, 0, len);
+  out[0] = (uint8_t)rows;
+  for (int r = 0; r < rows; r++) {
+    const BusRow *row = arrivals_row(stop, r);
+    uint8_t *p = out + 1 + (size_t)r * ROW_BYTES;
+    memcpy(p, row->service, bounded_len(row->service, SERVICE_BYTES));
+    p += SERVICE_BYTES;
+    for (int i = 0; i < ARRIVALS_PER_BUS; i++, p += BUS_BYTES) {
+      write_u32_le(p, (uint32_t)row->next[i]);
+      p[4] = row->load[i];
+      p[5] = row->type[i];
+    }
+  }
+  return len;
+}
+
 bool rows_unpack(StopArrivals *stop, const uint8_t *data, size_t len) {
   arrivals_clear_rows(stop);
   if (!valid(data, len)) {

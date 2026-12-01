@@ -57,14 +57,15 @@ function createSender(send, options) {
 
   return {
     // Adds messages to the end of the queue, and starts sending if idle. A
-    // message with a Slot replaces a waiting one for the same Cmd and Slot,
-    // since only the newest matters; one already on its way stays.
+    // message with a Slot replaces a waiting one for the same Slot (real
+    // times replace a waiting placeholder), since only the newest matters;
+    // one already on its way stays.
     enqueue: function (messages) {
       for (var i = 0; i < messages.length; i++) {
         var replaced = false;
         if (messages[i].Slot !== undefined) {
           for (var q = busy ? 1 : 0; q < queue.length; q++) {
-            if (queue[q].Slot === messages[i].Slot && queue[q].Cmd === messages[i].Cmd) {
+            if (queue[q].Slot === messages[i].Slot) {
               queue[q] = messages[i];
               replaced = true;
               break;

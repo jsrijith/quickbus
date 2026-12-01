@@ -39,5 +39,27 @@ int main(void) {
   time_fmt_minutes(NOW, NOW, untouched, 0);
   CHECK(untouched[0] == 'x');
 
+  // How long ago something was saved.
+  char age[24];
+  time_fmt_age(NOW - 20, NOW, age, sizeof age);
+  CHECK_STR(age, "just now");
+  time_fmt_age(NOW - 60, NOW, age, sizeof age);
+  CHECK_STR(age, "1 min ago");
+  time_fmt_age(NOW - 59 * 60 - 59, NOW, age, sizeof age);
+  CHECK_STR(age, "59 min ago");
+  time_fmt_age(NOW - 60 * 60, NOW, age, sizeof age);
+  CHECK_STR(age, "1 h ago");
+  time_fmt_age(NOW - 23 * 3600 - 3599, NOW, age, sizeof age);
+  CHECK_STR(age, "23 h ago");
+  time_fmt_age(NOW - 24 * 3600, NOW, age, sizeof age);
+  CHECK_STR(age, "1 day ago");
+  time_fmt_age(NOW - 5 * 24 * 3600, NOW, age, sizeof age);
+  CHECK_STR(age, "5 days ago");
+  time_fmt_age(NOW + 300, NOW, age, sizeof age);  // a clock that moved back
+  CHECK_STR(age, "just now");
+  char small[4];
+  time_fmt_age(NOW - 600, NOW, small, sizeof small);
+  CHECK_STR(small, "10 ");
+
   return test_report();
 }

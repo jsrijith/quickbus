@@ -57,6 +57,11 @@ void stop_group_truncate(StopGroup *g, int count) {
   }
 }
 
+bool stop_group_same_stop(const StopGroup *g, int index, const char *stop_code) {
+  const StopArrivals *stop = stop_group_stop(g, index);
+  return stop != NULL && stop_code != NULL && strcmp(stop->stop_code, stop_code) == 0;
+}
+
 int stop_group_count(const StopGroup *g) {
   return g->count;
 }

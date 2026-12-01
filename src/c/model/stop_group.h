@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <stdbool.h>
+
 #include "model/arrivals.h"
 
 #define MAX_STOPS 4  // favourite slots on the home screen
@@ -31,6 +33,9 @@ StopArrivals *stop_group_set(StopGroup *g, int index, const char *stop_code,
 void stop_group_truncate(StopGroup *g, int count);
 
 int stop_group_count(const StopGroup *g);
+
+// Whether slot `index` holds the stop with this code.
+bool stop_group_same_stop(const StopGroup *g, int index, const char *stop_code);
 
 // The line for the whole screen, such as "No phone connection". NULL or ""
 // for none; cut to fit.

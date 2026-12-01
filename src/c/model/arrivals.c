@@ -37,6 +37,16 @@ void arrivals_clear_rows(StopArrivals *a) {
   a->count = 0;
 }
 
+int arrivals_upcoming(const BusRow *row, time_t now, int index[ARRIVALS_PER_BUS]) {
+  int n = 0;
+  for (int i = 0; i < ARRIVALS_PER_BUS; i++) {
+    if (row->next[i] != 0 && row->next[i] >= now - BUS_GONE_AFTER_S) {
+      index[n++] = i;
+    }
+  }
+  return n;
+}
+
 int arrivals_count(const StopArrivals *a) {
   return a->count;
 }

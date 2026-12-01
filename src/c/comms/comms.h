@@ -11,7 +11,9 @@
 
 #include "model/stop_group.h"
 
-typedef void (*CommsChangedHandler)(void);
+// `live` is true when the message brought times from LTA, rather than a
+// placeholder or a note.
+typedef void (*CommsChangedHandler)(bool live);
 
 // Opens AppMessage and starts filling `home`, which the caller owns and keeps
 // alive. `on_change` runs after each message that changed it.

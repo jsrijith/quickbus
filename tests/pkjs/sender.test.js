@@ -132,3 +132,16 @@ test('messages without a slot are never replaced', () => {
   while (watch.pending.length) { count++; watch.ack(); }
   assert.strictEqual(count, 3);
 });
+
+test('real times replace a waiting placeholder for the same slot', () => {
+  const watch = fakeWatch();
+  const sender = createSender(watch.send, { schedule: now });
+  sender.enqueue([{ Cmd: 4, Slot: 0 }, { Cmd: 4, Slot: 1 }]);
+  sender.enqueue([{ Cmd: 2, Slot: 1 }]);
+  const sent = [];
+  while (watch.pending.length) {
+    sent.push(`${watch.pending[0].message.Cmd}/${watch.pending[0].message.Slot}`);
+    watch.ack();
+  }
+  assert.deepStrictEqual(sent, ['4/0', '2/1']);
+});

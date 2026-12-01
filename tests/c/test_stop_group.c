@@ -159,7 +159,19 @@ static void test_note_on_every_stop(void) {
   CHECK_INT(arrivals_count(stop_group_stop(&g, 0)), 1);  // rows kept
 }
 
+static void test_same_stop(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  stop_group_add(&g, "00001", "Home");
+  CHECK(stop_group_same_stop(&g, 0, "00001"));
+  CHECK(!stop_group_same_stop(&g, 0, "00002"));
+  CHECK(!stop_group_same_stop(&g, 1, "00001"));
+  CHECK(!stop_group_same_stop(&g, -1, "00001"));
+  CHECK(!stop_group_same_stop(&g, 0, NULL));
+}
+
 int main(void) {
+  test_same_stop();
   test_group_note();
   test_note_on_every_stop();
   test_set_fills_a_slot_by_number();

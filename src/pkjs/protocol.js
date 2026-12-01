@@ -10,6 +10,7 @@ var CMD = {
   STOP: 2,   // one slot's stop and its buses
   SLOTS: 3,  // no slots, and a note for the whole screen saying why
   REFRESH: 1,  // from the watch: fetch the slots again
+  LOADING: 4,  // like STOP, but a placeholder: the watch keeps the times it has
 };
 
 var MAX_STOPS = 4;
@@ -64,6 +65,15 @@ function stopMessage(slot, slotCount, stop) {
   };
 }
 
+// A slot that is still loading. The watch shows it like a stop message,
+// unless it already shows that stop: then it keeps its times and only takes
+// the note, so saved times aren't wiped.
+function loadingMessage(slot, slotCount, stop) {
+  var message = stopMessage(slot, slotCount, stop);
+  message.Cmd = CMD.LOADING;
+  return message;
+}
+
 // No slots to show, and why: the whole screen shows `note`.
 function statusMessage(note) {
   return { Cmd: CMD.SLOTS, SlotCount: 0, Note: note || '' };
@@ -89,6 +99,7 @@ module.exports = {
   MAX_STOPS: MAX_STOPS,
   packRows: packRows,
   stopMessage: stopMessage,
+  loadingMessage: loadingMessage,
   statusMessage: statusMessage,
   stopMessages: stopMessages,
 };

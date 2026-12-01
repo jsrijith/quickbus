@@ -57,9 +57,9 @@ test('no slots: tells the watch to choose stops', () => {
 
 test('first sends every slot as loading, with its chosen buses, then asks LTA for all at once', () => {
   const { lta, sent } = run(SETTINGS, { placeholders: true });
-  assert.deepStrictEqual(sent.map((m) => [m.Slot, m.SlotCount, m.StopName, m.Note]), [
-    [0, 2, 'Home', home.NOTES.LOADING],
-    [1, 2, 'Office', home.NOTES.LOADING],
+  assert.deepStrictEqual(sent.map((m) => [m.Cmd, m.Slot, m.SlotCount, m.StopName, m.Note]), [
+    [CMD.LOADING, 0, 2, 'Home', home.NOTES.LOADING],
+    [CMD.LOADING, 1, 2, 'Office', home.NOTES.LOADING],
   ]);
   assert.strictEqual(sent[0].Rows[0], 2);  // 15 and 150, no times yet
   assert.deepStrictEqual(lta.requests.map((r) => [r.apiKey, r.stopCode]), [[KEY, '11111'], [KEY, '22222']]);
@@ -75,7 +75,7 @@ test('each answer is sent for its own slot, in whatever order they come', () => 
   const { lta, sent } = run(SETTINGS);
   lta.answer(1, null, BUSY);
   lta.answer(0, null, BUSY);
-  assert.deepStrictEqual(sent.map((m) => [m.Slot, m.Note]), [[1, ''], [0, '']]);
+  assert.deepStrictEqual(sent.map((m) => [m.Cmd, m.Slot, m.Note]), [[CMD.STOP, 1, ''], [CMD.STOP, 0, '']]);
   assert.strictEqual(sent[0].Rows[0], 3);  // Office: every bus at the stop
   assert.strictEqual(sent[1].Rows[0], 2);  // Home: only 15 and 150
   assert.strictEqual(sent[1].StopCode, '11111');

@@ -8,6 +8,7 @@
 #define CMD_REFRESH 1  // to the phone: fetch the slots again
 #define CMD_STOP 2     // one slot's stop, its buses and its note
 #define CMD_SLOTS 3    // no slots, and a note for the whole screen
+#define CMD_LOADING 4  // like CMD_STOP, but a placeholder (see handle_stop)
 
 // Big enough for the largest message: one stop with 16 buses is about 450
 // bytes. The watch only sends small requests.
@@ -34,8 +35,10 @@ static const char *tuple_text(const Tuple *t) {
   return (t != NULL && t->type == TUPLE_CSTRING) ? t->value->cstring : NULL;
 }
 
-// One slot: its stop and its buses.
-static void handle_stop(DictionaryIterator *iter) {
+// One slot: its stop and its buses. A placeholder (CMD_LOADING) for the stop
+// already in that slot, such as one restored from the saved home screen,
+// keeps its times and only takes the note.
+static void handle_stop(DictionaryIterator *iter, bool placeholder) {
   int32_t slot;
   const char *code = tuple_text(dict_find(iter, MESSAGE_KEY_StopCode));
   const char *name = tuple_text(dict_find(iter, MESSAGE_KEY_StopName));
@@ -43,6 +46,13 @@ static void handle_stop(DictionaryIterator *iter) {
   if (!tuple_int(dict_find(iter, MESSAGE_KEY_Slot), &slot) || code == NULL || name == NULL ||
       rows == NULL || rows->type != TUPLE_BYTE_ARRAY) {
     APP_LOG(APP_LOG_LEVEL_WARNING, "Stop message is missing a field");
+    return;
+  }
+
+  const char *note = tuple_text(dict_find(iter, MESSAGE_KEY_Note));
+  if (placeholder && stop_group_same_stop(s_home, (int)slot, code)) {
+    arrivals_set_note(&s_home->stops[slot], note);
+    stop_group_set_note(s_home, NULL);
     return;
   }
 
@@ -55,7 +65,7 @@ static void handle_stop(DictionaryIterator *iter) {
     APP_LOG(APP_LOG_LEVEL_WARNING, "Slot %d: malformed rows (%d bytes)", (int)slot,
             (int)rows->length);
   }
-  arrivals_set_note(stop, tuple_text(dict_find(iter, MESSAGE_KEY_Note)));
+  arrivals_set_note(stop, note);
   // There are stops now, so no note for the whole screen.
   stop_group_set_note(s_home, NULL);
 }
@@ -65,8 +75,8 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if (!tuple_int(dict_find(iter, MESSAGE_KEY_Cmd), &cmd)) {
     return;
   }
-  if (cmd == CMD_STOP) {
-    handle_stop(iter);
+  if (cmd == CMD_STOP || cmd == CMD_LOADING) {
+    handle_stop(iter, cmd == CMD_LOADING);
   } else if (cmd == CMD_SLOTS) {
     stop_group_set_note(s_home, tuple_text(dict_find(iter, MESSAGE_KEY_Note)));
   } else {
@@ -80,7 +90,7 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if (tuple_int(dict_find(iter, MESSAGE_KEY_SlotCount), &count)) {
     stop_group_truncate(s_home, (int)count);
   }
-  s_on_change();
+  s_on_change(cmd == CMD_STOP);
 }
 
 static void inbox_dropped(AppMessageResult reason, void *context) {

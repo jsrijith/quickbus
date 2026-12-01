@@ -20,3 +20,7 @@
 // Returns false, leaving the stop with no rows, if `data` is malformed: the
 // wrong length, too many rows, or a load or type out of range.
 bool rows_unpack(StopArrivals *stop, const uint8_t *data, size_t len);
+
+// Packs `stop`'s rows in the same layout. Returns the number of bytes written,
+// or 0 if they don't fit in `size`.
+size_t rows_pack(const StopArrivals *stop, uint8_t *out, size_t size);

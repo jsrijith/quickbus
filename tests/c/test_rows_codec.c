@@ -133,7 +133,25 @@ static void test_five_character_service(void) {
   CHECK_STR(arrivals_row(&stop, 0)->service, "ABCDE");
 }
 
+// Packing gives back exactly the golden bytes, so saved stops use the same
+// layout as the phone's messages.
+static void test_pack_matches_golden(void) {
+  uint8_t golden[ROWS_MAX_BYTES];
+  const size_t len = read_hex_fixture("rows_golden.hex", golden, sizeof golden);
+  StopArrivals stop;
+  arrivals_init(&stop, "00001", "Stop");
+  CHECK(rows_unpack(&stop, golden, len));
+
+  uint8_t packed[ROWS_MAX_BYTES];
+  CHECK_INT(rows_pack(&stop, packed, sizeof packed), len);
+  CHECK(memcmp(packed, golden, len) == 0);
+
+  // Too small a buffer packs nothing.
+  CHECK_INT(rows_pack(&stop, packed, len - 1), 0);
+}
+
 int main(void) {
+  test_pack_matches_golden();
   test_golden_bytes();
   test_no_rows();
   test_replaces_old_rows();

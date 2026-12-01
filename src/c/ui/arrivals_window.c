@@ -95,9 +95,12 @@ static void draw_stop_header(GContext *ctx, const Layer *cell, const StopArrival
 
 // One bus: its number on the left, then its next three arrivals. The first
 // is larger, and a coloured bar under each time shows how full that bus is.
+// Buses that have gone are skipped, so the later ones move left.
 static void draw_bus_row(GContext *ctx, const Layer *cell, const BusRow *row) {
   const GRect bounds = layer_get_bounds(cell);
   const time_t now = time(NULL);
+  int upcoming[ARRIVALS_PER_BUS];
+  const int count = arrivals_upcoming(row, now, upcoming);
 
   graphics_draw_text(ctx, row->service, fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD),
                      GRect(MARGIN, 4, SERVICE_WIDTH, 32), GTextOverflowModeFill,
@@ -106,8 +109,9 @@ static void draw_bus_row(GContext *ctx, const Layer *cell, const BusRow *row) {
   const int times_x = MARGIN + SERVICE_WIDTH;
   const int column_w = (bounds.size.w - times_x - MARGIN) / ARRIVALS_PER_BUS;
   for (int i = 0; i < ARRIVALS_PER_BUS; i++) {
+    const int bus = (i < count) ? upcoming[i] : -1;
     char text[8];
-    time_fmt_minutes(row->next[i], now, text, sizeof text);
+    time_fmt_minutes(bus >= 0 ? row->next[bus] : 0, now, text, sizeof text);
 
     const bool first = (i == 0);
     const GRect box = GRect(times_x + i * column_w, first ? 4 : 9, column_w, 32);
@@ -115,7 +119,7 @@ static void draw_bus_row(GContext *ctx, const Layer *cell, const BusRow *row) {
                        fonts_get_system_font(first ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_GOTHIC_18_BOLD),
                        box, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 
-    const GColor color = load_color(row->load[i]);
+    const GColor color = load_color(bus >= 0 ? row->load[bus] : BUS_LOAD_UNKNOWN);
     if (!gcolor_equal(color, GColorClear)) {
       graphics_context_set_fill_color(ctx, color);
       graphics_fill_rect(ctx,

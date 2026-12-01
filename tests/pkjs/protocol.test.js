@@ -112,6 +112,13 @@ test('a stop message carries the stop\'s note, empty when there is none', () => 
   assert.strictEqual(protocol.stopMessage(1, 2, { code: '00002', name: 'X', rows: [] }).Note, '');
 });
 
+test('a loading message is a stop message the watch treats as a placeholder', () => {
+  const stop = { code: '00001', name: 'Home', rows: [], note: 'Loading...' };
+  const message = protocol.loadingMessage(0, 2, stop);
+  assert.strictEqual(message.Cmd, protocol.CMD.LOADING);
+  assert.deepStrictEqual({ ...message, Cmd: protocol.CMD.STOP }, protocol.stopMessage(0, 2, stop));
+});
+
 test('a status message clears the slots and says why', () => {
   assert.deepStrictEqual(protocol.statusMessage('No LTA key'), {
     Cmd: protocol.CMD.SLOTS,
