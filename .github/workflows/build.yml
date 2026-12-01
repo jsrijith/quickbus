@@ -35,8 +35,9 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install pebble-tool
-        run: pip install "pebble-tool==${PEBBLE_TOOL_VERSION}"
+      # The SDK's installer builds its Python environment with uv, so it needs uv on the PATH.
+      - name: Install pebble-tool and uv
+        run: pip install "pebble-tool==${PEBBLE_TOOL_VERSION}" uv
 
       # The SDK and its ARM toolchain are about 700 MB. Kept between runs until the version
       # changes, so only the first run downloads them.
