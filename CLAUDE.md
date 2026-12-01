@@ -15,6 +15,19 @@ pebble logs --phone <phone-ip>       # watch and phone logs
 
 For `--phone`, turn on the developer connection from the **Devices** tab of the Android Pebble app (port 9000). The first time the app is installed, the phone asks you to approve each Internet domain in `usesPermissions`. Machine-specific details, such as the phone's IP, are in `CLAUDE.local.md`, which isn't committed.
 
+## Tests (test-driven)
+
+```bash
+scripts/check.sh    # every PC test; only "CHECK-VERDICT: green" is a pass
+```
+
+`pebble build` runs `scripts/check.sh` first (`run_tests()` in `wscript`), and a failing test stops the build before any `.pbw` is made. There is no switch to skip it.
+
+- **Write the test first**, watch it fail, then write the code that makes it pass.
+- **Watch C:** `tests/c/test_<name>.c`, using the `CHECK`, `CHECK_INT` and `CHECK_STR` macros from `tests/c/test.h`, and ending with `return test_report();`. Each test is built with gcc against `src/c/util/` and `src/c/model/`, with AddressSanitizer and UBSan and `-Werror`, so a memory error fails even when every check passes. Those two folders must never include `<pebble.h>`. Code that needs the SDK belongs in `ui/` or `comms/`.
+- **Phone JS:** `tests/pkjs/<name>.test.js`, run with `node --test`. The `src/pkjs/` modules are CommonJS, so tests `require` them directly. LTA responses are recorded fixtures, never live calls with a key.
+- Tests cover logic. Drawing, buttons and Bluetooth still have to be checked on the watch at the end of each milestone.
+
 ## Architecture
 
 The watch has no internet. Phone-side PebbleKit JS (`src/pkjs/`) calls LTA DataMall and sends small processed rows to the watch (`src/c/`) over AppMessage.

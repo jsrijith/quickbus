@@ -4,6 +4,7 @@
 # Feel free to customize this to your needs.
 #
 import os.path
+import subprocess
 
 top = '.'
 out = 'build'
@@ -23,7 +24,16 @@ def configure(ctx):
     ctx.load('pebble_sdk')
 
 
+def run_tests(ctx):
+    """Runs every PC test before building. A failing test stops the build, so a
+    .pbw never exists for code whose tests fail. There is no way to skip it."""
+    root = ctx.path.abspath()
+    if subprocess.call(['bash', os.path.join(root, 'scripts', 'check.sh')], cwd=root) != 0:
+        ctx.fatal('Tests failed, so the build stopped. Fix the failures above and build again.')
+
+
 def build(ctx):
+    run_tests(ctx)
     ctx.load('pebble_sdk')
 
     build_worker = os.path.exists('worker_src')
