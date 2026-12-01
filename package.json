@@ -6,7 +6,9 @@
     "pebble-app"
   ],
   "private": true,
-  "dependencies": {},
+  "dependencies": {
+    "pebble-clay": "^1.0.4"
+  },
   "pebble": {
     "displayName": "QuickBus",
     "uuid": "0220d9ac-deb8-430a-8f7a-1f62fbacc1c8",
@@ -38,6 +40,9 @@
           ]
         }
       }
+    ],
+    "capabilities": [
+      "configurable"
     ]
   }
 }
