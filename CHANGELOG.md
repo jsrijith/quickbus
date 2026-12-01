@@ -4,7 +4,7 @@ What's new in each release, written for people who use QuickBus. Each release's 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
-## Unreleased
+## 0.1.0
 
 The first release of QuickBus: Singapore bus arrival times on the Pebble Time 2, in one click.
 
