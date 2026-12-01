@@ -1,9 +1,29 @@
 #include "model/stop_group.h"
 
 #include <stddef.h>
+#include <string.h>
 
 void stop_group_init(StopGroup *g) {
   g->count = 0;
+  g->note[0] = '\0';
+}
+
+void stop_group_set_note(StopGroup *g, const char *note) {
+  if (note == NULL) {
+    note = "";
+  }
+  strncpy(g->note, note, sizeof g->note - 1);
+  g->note[sizeof g->note - 1] = '\0';
+}
+
+const char *stop_group_note(const StopGroup *g) {
+  return g->note;
+}
+
+void stop_group_set_stop_notes(StopGroup *g, const char *note) {
+  for (int i = 0; i < g->count; i++) {
+    arrivals_set_note(&g->stops[i], note);
+  }
 }
 
 StopArrivals *stop_group_add(StopGroup *g, const char *stop_code, const char *stop_name) {

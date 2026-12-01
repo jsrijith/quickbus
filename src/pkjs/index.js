@@ -3,6 +3,8 @@
 
 var Clay = require('pebble-clay');
 var clayConfig = require('./config');
+var home = require('./home');
+var lta = require('./lta');
 var protocol = require('./protocol');
 var createSender = require('./sender').createSender;
 var settings = require('./settings');
@@ -22,18 +24,34 @@ var sender = createSender(
   }
 );
 
-// The saved slots, with no times yet: live times arrive in M5.
-function sendHomeStops() {
-  var current = settings.load(localStorage);
-  sender.enqueue(protocol.stopMessages(settings.stopsWithoutTimes(current)));
+var cancelRefresh = function () {};
+
+// Asks LTA for every slot and sends each to the watch as it arrives. A new
+// refresh cancels the one before, so its late answers are ignored.
+function refreshHome(placeholders) {
+  cancelRefresh();
+  cancelRefresh = home.refresh(
+    settings.load(localStorage),
+    lta.getBusArrival,
+    function (message) { sender.enqueue([message]); },
+    { placeholders: placeholders }
+  );
 }
 
 // "ready" fires when the watch app opens and the phone side has started.
-// Sending straight away, without waiting for the watch to ask, saves a round
-// trip over Bluetooth: that's the one-click path.
+// Fetching straight away, without waiting for the watch to ask, saves a
+// round trip over Bluetooth: that's the one-click path.
 Pebble.addEventListener('ready', function () {
   console.log('QuickBus phone side ready');
-  sendHomeStops();
+  refreshHome(true);
+});
+
+// The watch asked again (Select on a bus). Its times stay on screen until
+// the new ones arrive, so no "Loading..." placeholders.
+Pebble.addEventListener('appmessage', function (e) {
+  if (e.payload && e.payload.Cmd === protocol.CMD.REFRESH) {
+    refreshHome(false);
+  }
 });
 
 // The gear icon next to QuickBus in the Pebble app.
@@ -54,5 +72,5 @@ Pebble.addEventListener('webviewclosed', function (e) {
   result.problems.forEach(function (problem) {
     console.log('Settings: ' + problem);
   });
-  sendHomeStops();
+  refreshHome(true);
 });

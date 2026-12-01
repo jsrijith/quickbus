@@ -108,3 +108,27 @@ test('a sending error counts as a refusal', () => {
   sender.enqueue([{ n: 1 }]);
   assert.deepStrictEqual(failed, [{ n: 1 }]);
 });
+
+test('a newer message for the same slot replaces one still waiting', () => {
+  const watch = fakeWatch();
+  const sender = createSender(watch.send, { schedule: now });
+  sender.enqueue([{ Cmd: 2, Slot: 0, v: 'loading' }, { Cmd: 2, Slot: 1, v: 'loading' }]);
+  // Slot 0 is already on its way, so it can't be replaced; slot 1 is waiting.
+  sender.enqueue([{ Cmd: 2, Slot: 1, v: 'times' }, { Cmd: 2, Slot: 0, v: 'times' }]);
+
+  const sent = [];
+  while (watch.pending.length) {
+    sent.push(`${watch.pending[0].message.Slot}:${watch.pending[0].message.v}`);
+    watch.ack();
+  }
+  assert.deepStrictEqual(sent, ['0:loading', '1:times', '0:times']);
+});
+
+test('messages without a slot are never replaced', () => {
+  const watch = fakeWatch();
+  const sender = createSender(watch.send, { schedule: now });
+  sender.enqueue([{ n: 1 }, { n: 2 }, { n: 3 }]);
+  let count = 0;
+  while (watch.pending.length) { count++; watch.ack(); }
+  assert.strictEqual(count, 3);
+});

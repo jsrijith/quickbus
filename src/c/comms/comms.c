@@ -5,8 +5,9 @@
 #include "model/rows_codec.h"
 
 // The Cmd values, as in CMD in src/pkjs/protocol.js.
-#define CMD_STOP 2   // one slot's stop and its buses
-#define CMD_SLOTS 3  // only how many slots there are
+#define CMD_REFRESH 1  // to the phone: fetch the slots again
+#define CMD_STOP 2     // one slot's stop, its buses and its note
+#define CMD_SLOTS 3    // no slots, and a note for the whole screen
 
 // Big enough for the largest message: one stop with 16 buses is about 450
 // bytes. The watch only sends small requests.
@@ -54,6 +55,9 @@ static void handle_stop(DictionaryIterator *iter) {
     APP_LOG(APP_LOG_LEVEL_WARNING, "Slot %d: malformed rows (%d bytes)", (int)slot,
             (int)rows->length);
   }
+  arrivals_set_note(stop, tuple_text(dict_find(iter, MESSAGE_KEY_Note)));
+  // There are stops now, so no note for the whole screen.
+  stop_group_set_note(s_home, NULL);
 }
 
 static void inbox_received(DictionaryIterator *iter, void *context) {
@@ -63,7 +67,9 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   }
   if (cmd == CMD_STOP) {
     handle_stop(iter);
-  } else if (cmd != CMD_SLOTS) {
+  } else if (cmd == CMD_SLOTS) {
+    stop_group_set_note(s_home, tuple_text(dict_find(iter, MESSAGE_KEY_Note)));
+  } else {
     APP_LOG(APP_LOG_LEVEL_WARNING, "Unknown command %d", (int)cmd);
     return;
   }
@@ -87,6 +93,15 @@ void comms_init(StopGroup *home, CommsChangedHandler on_change) {
   app_message_register_inbox_received(inbox_received);
   app_message_register_inbox_dropped(inbox_dropped);
   app_message_open(INBOX_SIZE, OUTBOX_SIZE);
+}
+
+bool comms_request_refresh(void) {
+  DictionaryIterator *out;
+  if (app_message_outbox_begin(&out) != APP_MSG_OK) {
+    return false;
+  }
+  dict_write_int32(out, MESSAGE_KEY_Cmd, CMD_REFRESH);
+  return app_message_outbox_send() == APP_MSG_OK;
 }
 
 void comms_deinit(void) {

@@ -80,6 +80,7 @@ test('makes one message per stop, each saying how many slots there are', () => {
     StopCode: '00001',
     StopName: 'Bus stop name 1',
     Rows: readHexFixture('rows_golden.hex'),
+    Note: '',
   });
   assert.strictEqual(messages[1].Slot, 1);
   assert.strictEqual(messages[1].StopName, 'Bus stop name 2');
@@ -87,7 +88,7 @@ test('makes one message per stop, each saying how many slots there are', () => {
 });
 
 test('with no stops, tells the watch there are none', () => {
-  assert.deepStrictEqual(protocol.stopMessages([]), [{ Cmd: protocol.CMD.SLOTS, SlotCount: 0 }]);
+  assert.deepStrictEqual(protocol.stopMessages([]), [{ Cmd: protocol.CMD.SLOTS, SlotCount: 0, Note: '' }]);
 });
 
 test('keeps at most 4 stops', () => {
@@ -95,4 +96,26 @@ test('keeps at most 4 stops', () => {
   const messages = protocol.stopMessages(stops);
   assert.strictEqual(messages.length, 4);
   assert.ok(messages.every((m) => m.SlotCount === 4));
+});
+
+test('a stop message carries the stop\'s note, empty when there is none', () => {
+  const stop = { code: '00001', name: 'Home', rows: [], note: 'Loading...' };
+  assert.deepStrictEqual(protocol.stopMessage(0, 2, stop), {
+    Cmd: protocol.CMD.STOP,
+    Slot: 0,
+    SlotCount: 2,
+    StopCode: '00001',
+    StopName: 'Home',
+    Rows: [0],
+    Note: 'Loading...',
+  });
+  assert.strictEqual(protocol.stopMessage(1, 2, { code: '00002', name: 'X', rows: [] }).Note, '');
+});
+
+test('a status message clears the slots and says why', () => {
+  assert.deepStrictEqual(protocol.statusMessage('No LTA key'), {
+    Cmd: protocol.CMD.SLOTS,
+    SlotCount: 0,
+    Note: 'No LTA key',
+  });
 });

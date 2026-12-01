@@ -6,6 +6,8 @@
 
 #define HEADER_HEIGHT 28
 #define ROW_HEIGHT 46
+#define NOTE_ROW_HEIGHT 26
+#define MESSAGE_ROW_HEIGHT 96
 #define MORE_ROW_HEIGHT 52
 #define MORE_GAP 8  // space above the More row
 #define SERVICE_WIDTH 70
@@ -18,13 +20,53 @@ struct ArrivalsWindow {
   MenuLayer *menu;
   const StopGroup *stops;
   ArrivalsMoreHandler on_more;
+  ArrivalsRefreshHandler on_refresh;
 };
 
 // The tick timer is one per app, so it serves whichever arrivals window is on
 // top: the one that appeared last.
 static ArrivalsWindow *s_ticking;
 
-// The colour of the bar under a time, from how full that bus is.
+// --- What each section and row is ---------------------------------------------
+//
+// Sections, in order: one per stop; then, only when there are no stops and the
+// group has a note, a message section; then the More section, if any.
+
+typedef enum { SECTION_STOP, SECTION_MESSAGE, SECTION_MORE, SECTION_NONE } SectionKind;
+
+static bool has_message(const ArrivalsWindow *w) {
+  return stop_group_count(w->stops) == 0 && stop_group_note(w->stops)[0] != '\0';
+}
+
+static SectionKind section_kind(const ArrivalsWindow *w, uint16_t section) {
+  int index = section;
+  if (index < stop_group_count(w->stops)) {
+    return SECTION_STOP;
+  }
+  index -= stop_group_count(w->stops);
+  if (has_message(w)) {
+    if (index == 0) {
+      return SECTION_MESSAGE;
+    }
+    index--;
+  }
+  return (w->on_more != NULL && index == 0) ? SECTION_MORE : SECTION_NONE;
+}
+
+// In a stop's section, the note (if any) is the first row, then the buses.
+static int note_rows(const StopArrivals *stop) {
+  return (stop != NULL && stop->note[0] != '\0') ? 1 : 0;
+}
+
+// The bus row at menu row `row`, or NULL when it's the note row.
+static const BusRow *bus_at(const StopArrivals *stop, uint16_t row) {
+  return arrivals_row(stop, (int)row - note_rows(stop));
+}
+
+// --- Drawing ------------------------------------------------------------------
+
+// The colour of the bar under a time, from how full that bus is (LTA's
+// suggested green, amber and red).
 static GColor load_color(uint8_t load) {
   switch (load) {
     case BUS_LOAD_SEATS:    return GColorIslamicGreen;
@@ -34,49 +76,9 @@ static GColor load_color(uint8_t load) {
   }
 }
 
-// Sections: one per stop, then one for the More row if there is one.
-static bool is_more_section(const ArrivalsWindow *w, uint16_t section) {
-  return w->on_more != NULL && section == stop_group_count(w->stops);
-}
-
-// --- MenuLayer callbacks -----------------------------------------------------
-
-static uint16_t get_num_sections(MenuLayer *menu, void *context) {
-  ArrivalsWindow *w = context;
-  return (uint16_t)(stop_group_count(w->stops) + (w->on_more ? 1 : 0));
-}
-
-static uint16_t get_num_rows(MenuLayer *menu, uint16_t section, void *context) {
-  ArrivalsWindow *w = context;
-  if (is_more_section(w, section)) {
-    return 1;
-  }
-  const StopArrivals *stop = stop_group_stop(w->stops, section);
-  return stop ? (uint16_t)arrivals_count(stop) : 0;
-}
-
-static int16_t get_header_height(MenuLayer *menu, uint16_t section, void *context) {
-  ArrivalsWindow *w = context;
-  return is_more_section(w, section) ? MORE_GAP : HEADER_HEIGHT;
-}
-
-static int16_t get_cell_height(MenuLayer *menu, MenuIndex *index, void *context) {
-  ArrivalsWindow *w = context;
-  return is_more_section(w, index->section) ? MORE_ROW_HEIGHT : ROW_HEIGHT;
-}
-
 // "Name - Code": the stop's name on the left, its code on the right.
-static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void *context) {
-  ArrivalsWindow *w = context;
+static void draw_stop_header(GContext *ctx, const Layer *cell, const StopArrivals *stop) {
   const GRect bounds = layer_get_bounds(cell);
-  if (is_more_section(w, section)) {
-    return;  // just a gap
-  }
-  const StopArrivals *stop = stop_group_stop(w->stops, section);
-  if (stop == NULL) {
-    return;
-  }
-
   graphics_context_set_fill_color(ctx, GColorOxfordBlue);
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);
   graphics_context_set_text_color(ctx, GColorWhite);
@@ -124,24 +126,115 @@ static void draw_bus_row(GContext *ctx, const Layer *cell, const BusRow *row) {
   }
 }
 
+// A stop's note, such as "Loading..." or "LTA didn't answer": small grey text.
+static void draw_note_row(GContext *ctx, const Layer *cell, const char *note) {
+  const GRect bounds = layer_get_bounds(cell);
+  if (!menu_cell_layer_is_highlighted(cell)) {
+    graphics_context_set_text_color(ctx, GColorDarkGray);
+  }
+  graphics_draw_text(ctx, note, fonts_get_system_font(FONT_KEY_GOTHIC_18),
+                     GRect(MARGIN, 1, bounds.size.w - 2 * MARGIN, 22),
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+}
+
+// The group's note when there are no stops, such as "No phone connection".
+static void draw_message_row(GContext *ctx, const Layer *cell, const char *note) {
+  const GRect bounds = layer_get_bounds(cell);
+  graphics_draw_text(ctx, note, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
+                     GRect(MARGIN * 2, 8, bounds.size.w - 4 * MARGIN, bounds.size.h - 12),
+                     GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
+}
+
+// --- MenuLayer callbacks -----------------------------------------------------
+
+static uint16_t get_num_sections(MenuLayer *menu, void *context) {
+  ArrivalsWindow *w = context;
+  return (uint16_t)(stop_group_count(w->stops) + (has_message(w) ? 1 : 0) +
+                    (w->on_more ? 1 : 0));
+}
+
+static uint16_t get_num_rows(MenuLayer *menu, uint16_t section, void *context) {
+  ArrivalsWindow *w = context;
+  switch (section_kind(w, section)) {
+    case SECTION_STOP: {
+      const StopArrivals *stop = stop_group_stop(w->stops, section);
+      return (uint16_t)(note_rows(stop) + arrivals_count(stop));
+    }
+    case SECTION_MESSAGE:
+    case SECTION_MORE:
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+static int16_t get_header_height(MenuLayer *menu, uint16_t section, void *context) {
+  ArrivalsWindow *w = context;
+  switch (section_kind(w, section)) {
+    case SECTION_STOP: return HEADER_HEIGHT;
+    case SECTION_MORE: return MORE_GAP;
+    default:           return 0;
+  }
+}
+
+static int16_t get_cell_height(MenuLayer *menu, MenuIndex *index, void *context) {
+  ArrivalsWindow *w = context;
+  switch (section_kind(w, index->section)) {
+    case SECTION_STOP:
+      return bus_at(stop_group_stop(w->stops, index->section), index->row) ? ROW_HEIGHT
+                                                                            : NOTE_ROW_HEIGHT;
+    case SECTION_MESSAGE: return MESSAGE_ROW_HEIGHT;
+    case SECTION_MORE:    return MORE_ROW_HEIGHT;
+    default:              return 0;
+  }
+}
+
+static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void *context) {
+  ArrivalsWindow *w = context;
+  if (section_kind(w, section) == SECTION_STOP) {
+    draw_stop_header(ctx, cell, stop_group_stop(w->stops, section));
+  }
+}
+
 static void draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *context) {
   ArrivalsWindow *w = context;
-  if (is_more_section(w, index->section)) {
-    menu_cell_basic_draw(ctx, cell, "More", "Nearby, bookmarks, search", NULL);
-    return;
-  }
-  const BusRow *row = arrivals_row(stop_group_stop(w->stops, index->section), index->row);
-  if (row != NULL) {
-    draw_bus_row(ctx, cell, row);
+  switch (section_kind(w, index->section)) {
+    case SECTION_STOP: {
+      const StopArrivals *stop = stop_group_stop(w->stops, index->section);
+      const BusRow *row = bus_at(stop, index->row);
+      if (row != NULL) {
+        draw_bus_row(ctx, cell, row);
+      } else {
+        draw_note_row(ctx, cell, stop->note);
+      }
+      break;
+    }
+    case SECTION_MESSAGE:
+      draw_message_row(ctx, cell, stop_group_note(w->stops));
+      break;
+    case SECTION_MORE:
+      menu_cell_basic_draw(ctx, cell, "More", "Nearby, bookmarks, search", NULL);
+      break;
+    default:
+      break;
   }
 }
 
 static void select_click(MenuLayer *menu, MenuIndex *index, void *context) {
   ArrivalsWindow *w = context;
-  if (is_more_section(w, index->section)) {
-    w->on_more();
+  switch (section_kind(w, index->section)) {
+    case SECTION_MORE:
+      w->on_more();
+      break;
+    case SECTION_STOP:
+    case SECTION_MESSAGE:
+      if (w->on_refresh != NULL) {
+        w->on_refresh();
+      }
+      break;
+    default:
+      break;
   }
-  // Select on a bus row will refresh, once there is live data (M5).
 }
 
 // --- Time ---------------------------------------------------------------------
@@ -204,13 +297,15 @@ static void window_unload(Window *window) {
 
 // --- Public -------------------------------------------------------------------
 
-ArrivalsWindow *arrivals_window_push(const StopGroup *stops, ArrivalsMoreHandler on_more) {
+ArrivalsWindow *arrivals_window_push(const StopGroup *stops, ArrivalsMoreHandler on_more,
+                                     ArrivalsRefreshHandler on_refresh) {
   ArrivalsWindow *w = calloc(1, sizeof *w);
   if (w == NULL) {
     return NULL;
   }
   w->stops = stops;
   w->on_more = on_more;
+  w->on_refresh = on_refresh;
   w->window = window_create();
   window_set_user_data(w->window, w);
   window_set_window_handlers(w->window, (WindowHandlers){

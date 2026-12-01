@@ -11,9 +11,10 @@
 typedef struct {
   StopArrivals stops[MAX_STOPS];
   int count;
+  char note[48];  // for the whole screen when there are no stops; "" for none
 } StopGroup;
 
-// Empties `g`.
+// Empties `g`, with no note.
 void stop_group_init(StopGroup *g);
 
 // Adds a stop with no buses yet and returns it to fill in, or NULL when
@@ -30,6 +31,14 @@ StopArrivals *stop_group_set(StopGroup *g, int index, const char *stop_code,
 void stop_group_truncate(StopGroup *g, int count);
 
 int stop_group_count(const StopGroup *g);
+
+// The line for the whole screen, such as "No phone connection". NULL or ""
+// for none; cut to fit.
+void stop_group_set_note(StopGroup *g, const char *note);
+const char *stop_group_note(const StopGroup *g);
+
+// Sets the same note on every stop, keeping their buses: "Updating...".
+void stop_group_set_stop_notes(StopGroup *g, const char *note);
 
 // The stop at `index`, or NULL when there is none.
 const StopArrivals *stop_group_stop(const StopGroup *g, int index);

@@ -84,7 +84,31 @@ static void test_clear_rows_keeps_the_stop(void) {
   CHECK_INT(arrivals_add(&a, "16")->next[0], 0);
 }
 
+// A short line shown above a stop's buses, such as "Loading..." or an error.
+static void test_note(void) {
+  StopArrivals a;
+  arrivals_init(&a, "83139", "Opp Blk 1");
+  CHECK_STR(a.note, "");
+
+  arrivals_set_note(&a, "Loading...");
+  CHECK_STR(a.note, "Loading...");
+  arrivals_add(&a, "10");
+  arrivals_clear_rows(&a);
+  CHECK_STR(a.note, "Loading...");  // clearing rows keeps the note
+
+  arrivals_set_note(&a, "A note far too long to fit in the space a note has");
+  CHECK_INT(strlen(a.note), sizeof a.note - 1);
+
+  arrivals_set_note(&a, NULL);
+  CHECK_STR(a.note, "");
+
+  arrivals_set_note(&a, "LTA didn't answer");
+  arrivals_init(&a, "83149", "Blk 2");
+  CHECK_STR(a.note, "");  // a new stop starts with no note
+}
+
 int main(void) {
+  test_note();
   test_clear_rows_keeps_the_stop();
   test_init();
   test_add_and_read();

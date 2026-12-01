@@ -1,6 +1,8 @@
 // A stop group: the stops one arrivals screen shows. The home screen's
 // favourite slots, or the single stop a search opens.
 
+#include <string.h>
+
 #include "model/stop_group.h"
 #include "test.h"
 
@@ -122,7 +124,44 @@ static void test_truncate(void) {
   CHECK_INT(stop_group_count(&g), 0);
 }
 
+// A line for the whole screen, shown when there are no stops, such as
+// "No phone connection".
+static void test_group_note(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  CHECK_STR(stop_group_note(&g), "");
+
+  stop_group_set_note(&g, "Loading...");
+  CHECK_STR(stop_group_note(&g), "Loading...");
+
+  stop_group_set_note(&g, "A note for the whole screen that goes on and on, much longer than it can be");
+  CHECK_INT(strlen(stop_group_note(&g)), sizeof g.note - 1);
+
+  stop_group_set_note(&g, NULL);
+  CHECK_STR(stop_group_note(&g), "");
+
+  stop_group_set_note(&g, "Loading...");
+  stop_group_init(&g);
+  CHECK_STR(stop_group_note(&g), "");
+}
+
+// Marking every stop as being updated, keeping their times on screen.
+static void test_note_on_every_stop(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  StopArrivals *first = stop_group_add(&g, "00001", "First");
+  arrivals_add(first, "10");
+  stop_group_add(&g, "00002", "Second");
+
+  stop_group_set_stop_notes(&g, "Updating...");
+  CHECK_STR(stop_group_stop(&g, 0)->note, "Updating...");
+  CHECK_STR(stop_group_stop(&g, 1)->note, "Updating...");
+  CHECK_INT(arrivals_count(stop_group_stop(&g, 0)), 1);  // rows kept
+}
+
 int main(void) {
+  test_group_note();
+  test_note_on_every_stop();
   test_set_fills_a_slot_by_number();
   test_truncate();
   test_starts_empty();

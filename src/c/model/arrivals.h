@@ -39,7 +39,8 @@ typedef struct {
 
 typedef struct {
   char stop_code[6];   // five digits, such as "83139"
-  char stop_name[32];  // LTA's description, such as "Opp Blk 1"
+  char stop_name[32];  // the name chosen in the phone's settings
+  char note[32];       // shown above the buses, such as "Loading..."; "" for none
   BusRow rows[MAX_BUS_ROWS];
   int count;
 } StopArrivals;
@@ -52,7 +53,10 @@ void arrivals_init(StopArrivals *a, const char *stop_code, const char *stop_name
 // all MAX_BUS_ROWS are used.
 BusRow *arrivals_add(StopArrivals *a, const char *service);
 
-// Removes every row, keeping the stop's code and name.
+// Sets the line shown above the buses. NULL or "" for none; cut to fit.
+void arrivals_set_note(StopArrivals *a, const char *note);
+
+// Removes every row, keeping the stop's code, name and note.
 void arrivals_clear_rows(StopArrivals *a);
 
 int arrivals_count(const StopArrivals *a);

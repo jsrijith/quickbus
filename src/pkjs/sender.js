@@ -1,6 +1,7 @@
 // Sends messages to the watch one at a time. Pebble allows only one message in
 // flight: the next may go only after the watch acknowledges (ack) or refuses
-// (nack) the last. A refused message is retried after a short wait, and after
+// (nack) the last. A newer message for the same slot replaces one still
+// waiting. A refused message is retried after a short wait, and after
 // maxAttempts it is reported to onFail and skipped.
 //
 // `send(message, onAck, onNack)` does the sending, normally
@@ -55,10 +56,24 @@ function createSender(send, options) {
   }
 
   return {
-    // Adds messages to the end of the queue, and starts sending if idle.
+    // Adds messages to the end of the queue, and starts sending if idle. A
+    // message with a Slot replaces a waiting one for the same Cmd and Slot,
+    // since only the newest matters; one already on its way stays.
     enqueue: function (messages) {
       for (var i = 0; i < messages.length; i++) {
-        queue.push(messages[i]);
+        var replaced = false;
+        if (messages[i].Slot !== undefined) {
+          for (var q = busy ? 1 : 0; q < queue.length; q++) {
+            if (queue[q].Slot === messages[i].Slot && queue[q].Cmd === messages[i].Cmd) {
+              queue[q] = messages[i];
+              replaced = true;
+              break;
+            }
+          }
+        }
+        if (!replaced) {
+          queue.push(messages[i]);
+        }
       }
       sendNext();
     },

@@ -8,7 +8,8 @@
 
 var CMD = {
   STOP: 2,   // one slot's stop and its buses
-  SLOTS: 3,  // only how many slots there are (used when there are none)
+  SLOTS: 3,  // no slots, and a note for the whole screen saying why
+  REFRESH: 1,  // from the watch: fetch the slots again
 };
 
 var MAX_STOPS = 4;
@@ -49,23 +50,35 @@ function packRows(rows) {
   return bytes;
 }
 
+// One slot's message. stop: { code, name, rows, note }, where note is the
+// line shown above its buses ("Loading...", an error), or missing for none.
+function stopMessage(slot, slotCount, stop) {
+  return {
+    Cmd: CMD.STOP,
+    Slot: slot,
+    SlotCount: slotCount,
+    StopCode: stop.code,
+    StopName: stop.name,
+    Rows: packRows(stop.rows),
+    Note: stop.note || '',
+  };
+}
+
+// No slots to show, and why: the whole screen shows `note`.
+function statusMessage(note) {
+  return { Cmd: CMD.SLOTS, SlotCount: 0, Note: note || '' };
+}
+
 // stops: [{ code: '00001', name: 'Bus stop name 1', rows: [...] }], in slot
 // order. Returns the messages to send, in order.
 function stopMessages(stops) {
   var count = Math.min(stops.length, MAX_STOPS);
   if (count === 0) {
-    return [{ Cmd: CMD.SLOTS, SlotCount: 0 }];
+    return [statusMessage('')];
   }
   var messages = [];
   for (var s = 0; s < count; s++) {
-    messages.push({
-      Cmd: CMD.STOP,
-      Slot: s,
-      SlotCount: count,
-      StopCode: stops[s].code,
-      StopName: stops[s].name,
-      Rows: packRows(stops[s].rows),
-    });
+    messages.push(stopMessage(s, count, stops[s]));
   }
   return messages;
 }
@@ -73,6 +86,9 @@ function stopMessages(stops) {
 module.exports = {
   CMD: CMD,
   ROW_BYTES: ROW_BYTES,
+  MAX_STOPS: MAX_STOPS,
   packRows: packRows,
+  stopMessage: stopMessage,
+  statusMessage: statusMessage,
   stopMessages: stopMessages,
 };

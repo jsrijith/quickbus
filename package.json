@@ -26,7 +26,8 @@
       "SlotCount",
       "StopCode",
       "StopName",
-      "Rows"
+      "Rows",
+      "Note"
     ],
     "resources": {
       "media": []
