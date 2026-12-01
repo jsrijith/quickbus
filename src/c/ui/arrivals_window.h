@@ -14,17 +14,19 @@
 
 typedef struct ArrivalsWindow ArrivalsWindow;
 
-// Select on the More row.
-typedef void (*ArrivalsMoreHandler)(void);
+typedef struct {
+  // Select on the More row. If NULL, there is no More row.
+  void (*more)(void);
+  // Select on a bus, a note or the screen's message: fetch again. May be NULL.
+  void (*refresh)(void);
+  // The window came on screen (true) or left it (false), such as when
+  // another window opened on top. May be NULL.
+  void (*shown)(const StopGroup *stops, bool shown);
+} ArrivalsHandlers;
 
-// Select on a bus, a note or the screen's message: fetch again.
-typedef void (*ArrivalsRefreshHandler)(void);
-
-// Creates the window and shows it. If `on_more` isn't NULL, the list ends with
-// a More row that calls it. `on_refresh` may be NULL. The returned pointer is
-// valid until the window closes.
-ArrivalsWindow *arrivals_window_push(const StopGroup *stops, ArrivalsMoreHandler on_more,
-                                     ArrivalsRefreshHandler on_refresh);
+// Creates the window and shows it. The returned pointer is valid until the
+// window closes.
+ArrivalsWindow *arrivals_window_push(const StopGroup *stops, ArrivalsHandlers handlers);
 
 // Redraws the rows from the current data.
 void arrivals_window_refresh(ArrivalsWindow *w);

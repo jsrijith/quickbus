@@ -9,6 +9,8 @@
 #define CMD_STOP 2     // one slot's stop, its buses and its note
 #define CMD_SLOTS 3    // no slots, and a note for the whole screen
 #define CMD_LOADING 4  // like CMD_STOP, but a placeholder (see handle_stop)
+#define CMD_SEARCH 5   // to the phone: every bus at StopCode
+#define CMD_RESULT 6   // the answer to CMD_SEARCH, for the stop screen
 
 // Big enough for the largest message: one stop with 16 buses is about 450
 // bytes. The watch only sends small requests.
@@ -16,6 +18,7 @@
 #define OUTBOX_SIZE 64
 
 static StopGroup *s_home;
+static StopGroup *s_searched;  // the stop screen's one stop
 static CommsChangedHandler s_on_change;
 
 // The phone sends JS numbers as 4-byte ints, but read any int size safely.
@@ -71,9 +74,34 @@ static void handle_stop(DictionaryIterator *iter, bool placeholder) {
   stop_group_set_note(s_home, NULL);
 }
 
+// The answer to a search. Only taken if it is for the stop now on the stop
+// screen: a late answer for an earlier code is dropped.
+static void handle_result(DictionaryIterator *iter) {
+  const char *code = tuple_text(dict_find(iter, MESSAGE_KEY_StopCode));
+  const Tuple *rows = dict_find(iter, MESSAGE_KEY_Rows);
+  if (code == NULL || rows == NULL || rows->type != TUPLE_BYTE_ARRAY) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Result message is missing a field");
+    return;
+  }
+  if (!stop_group_same_stop(s_searched, 0, code)) {
+    return;
+  }
+  StopArrivals *stop = &s_searched->stops[0];
+  if (!rows_unpack(stop, rows->value->data, rows->length)) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Result: malformed rows (%d bytes)", (int)rows->length);
+  }
+  arrivals_set_note(stop, tuple_text(dict_find(iter, MESSAGE_KEY_Note)));
+  stop->loading = false;
+  s_on_change(s_searched, true);
+}
+
 static void inbox_received(DictionaryIterator *iter, void *context) {
   int32_t cmd;
   if (!tuple_int(dict_find(iter, MESSAGE_KEY_Cmd), &cmd)) {
+    return;
+  }
+  if (cmd == CMD_RESULT) {
+    handle_result(iter);
     return;
   }
   if (cmd == CMD_STOP || cmd == CMD_LOADING) {
@@ -91,15 +119,16 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if (tuple_int(dict_find(iter, MESSAGE_KEY_SlotCount), &count)) {
     stop_group_truncate(s_home, (int)count);
   }
-  s_on_change(cmd == CMD_STOP);
+  s_on_change(s_home, cmd == CMD_STOP);
 }
 
 static void inbox_dropped(AppMessageResult reason, void *context) {
   APP_LOG(APP_LOG_LEVEL_WARNING, "Message dropped: %d", (int)reason);
 }
 
-void comms_init(StopGroup *home, CommsChangedHandler on_change) {
+void comms_init(StopGroup *home, StopGroup *searched, CommsChangedHandler on_change) {
   s_home = home;
+  s_searched = searched;
   s_on_change = on_change;
   app_message_register_inbox_received(inbox_received);
   app_message_register_inbox_dropped(inbox_dropped);
@@ -112,6 +141,16 @@ bool comms_request_refresh(void) {
     return false;
   }
   dict_write_int32(out, MESSAGE_KEY_Cmd, CMD_REFRESH);
+  return app_message_outbox_send() == APP_MSG_OK;
+}
+
+bool comms_request_search(const char *stop_code) {
+  DictionaryIterator *out;
+  if (app_message_outbox_begin(&out) != APP_MSG_OK) {
+    return false;
+  }
+  dict_write_int32(out, MESSAGE_KEY_Cmd, CMD_SEARCH);
+  dict_write_cstring(out, MESSAGE_KEY_StopCode, stop_code);
   return app_message_outbox_send() == APP_MSG_OK;
 }
 

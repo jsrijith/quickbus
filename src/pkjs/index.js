@@ -6,6 +6,7 @@ var clayConfig = require('./config');
 var home = require('./home');
 var lta = require('./lta');
 var protocol = require('./protocol');
+var search = require('./search');
 var createSender = require('./sender').createSender;
 var settings = require('./settings');
 
@@ -25,6 +26,19 @@ var sender = createSender(
 );
 
 var cancelRefresh = function () {};
+var cancelSearch = function () {};
+
+// Every bus at one stop, for the watch's stop screen. A new search cancels
+// the one before.
+function searchStop(code) {
+  cancelSearch();
+  cancelSearch = search.searchStop(
+    settings.load(localStorage),
+    code,
+    lta.getBusArrival,
+    function (message) { sender.enqueue([message]); }
+  );
+}
 
 // Asks LTA for every slot and sends each to the watch as it arrives. A new
 // refresh cancels the one before, so its late answers are ignored.
@@ -46,11 +60,14 @@ Pebble.addEventListener('ready', function () {
   refreshHome(true);
 });
 
-// The watch asked again (Select on a bus). Its times stay on screen until
-// the new ones arrive, so no "Loading..." placeholders.
+// The watch asked: the home screen again (Select, or every 30 seconds; its
+// times stay on screen meanwhile, so no placeholders), or a stop it searched.
 Pebble.addEventListener('appmessage', function (e) {
-  if (e.payload && e.payload.Cmd === protocol.CMD.REFRESH) {
+  var payload = e.payload || {};
+  if (payload.Cmd === protocol.CMD.REFRESH) {
     refreshHome(false);
+  } else if (payload.Cmd === protocol.CMD.SEARCH) {
+    searchStop(payload.StopCode);
   }
 });
 

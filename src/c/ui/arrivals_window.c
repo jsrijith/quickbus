@@ -21,8 +21,7 @@ struct ArrivalsWindow {
   TextLayer *status_line;  // "Updated 20:41", just under the time
   MenuLayer *menu;
   const StopGroup *stops;
-  ArrivalsMoreHandler on_more;
-  ArrivalsRefreshHandler on_refresh;
+  ArrivalsHandlers handlers;
 };
 
 // The tick timer is one per app, so it serves whichever arrivals window is on
@@ -52,7 +51,7 @@ static SectionKind section_kind(const ArrivalsWindow *w, uint16_t section) {
     }
     index--;
   }
-  return (w->on_more != NULL && index == 0) ? SECTION_MORE : SECTION_NONE;
+  return (w->handlers.more != NULL && index == 0) ? SECTION_MORE : SECTION_NONE;
 }
 
 // In a stop's section, the note (if any) is the first row, then the buses.
@@ -156,7 +155,7 @@ static void draw_message_row(GContext *ctx, const Layer *cell, const char *note)
 static uint16_t get_num_sections(MenuLayer *menu, void *context) {
   ArrivalsWindow *w = context;
   return (uint16_t)(stop_group_count(w->stops) + (has_message(w) ? 1 : 0) +
-                    (w->on_more ? 1 : 0));
+                    (w->handlers.more ? 1 : 0));
 }
 
 static uint16_t get_num_rows(MenuLayer *menu, uint16_t section, void *context) {
@@ -230,12 +229,12 @@ static void select_click(MenuLayer *menu, MenuIndex *index, void *context) {
   ArrivalsWindow *w = context;
   switch (section_kind(w, index->section)) {
     case SECTION_MORE:
-      w->on_more();
+      w->handlers.more();
       break;
     case SECTION_STOP:
     case SECTION_MESSAGE:
-      if (w->on_refresh != NULL) {
-        w->on_refresh();
+      if (w->handlers.refresh != NULL) {
+        w->handlers.refresh();
       }
       break;
     default:
@@ -292,14 +291,22 @@ static void window_load(Window *window) {
 }
 
 static void window_appear(Window *window) {
-  s_ticking = window_get_user_data(window);
+  ArrivalsWindow *w = window_get_user_data(window);
+  s_ticking = w;
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
-  arrivals_window_refresh(s_ticking);
+  arrivals_window_refresh(w);
+  if (w->handlers.shown != NULL) {
+    w->handlers.shown(w->stops, true);
+  }
 }
 
 static void window_disappear(Window *window) {
+  ArrivalsWindow *w = window_get_user_data(window);
   tick_timer_service_unsubscribe();
   s_ticking = NULL;
+  if (w->handlers.shown != NULL) {
+    w->handlers.shown(w->stops, false);
+  }
 }
 
 static void window_unload(Window *window) {
@@ -313,15 +320,13 @@ static void window_unload(Window *window) {
 
 // --- Public -------------------------------------------------------------------
 
-ArrivalsWindow *arrivals_window_push(const StopGroup *stops, ArrivalsMoreHandler on_more,
-                                     ArrivalsRefreshHandler on_refresh) {
+ArrivalsWindow *arrivals_window_push(const StopGroup *stops, ArrivalsHandlers handlers) {
   ArrivalsWindow *w = calloc(1, sizeof *w);
   if (w == NULL) {
     return NULL;
   }
   w->stops = stops;
-  w->on_more = on_more;
-  w->on_refresh = on_refresh;
+  w->handlers = handlers;
   w->window = window_create();
   window_set_user_data(w->window, w);
   window_set_window_handlers(w->window, (WindowHandlers){

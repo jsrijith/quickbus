@@ -126,3 +126,16 @@ test('a status message clears the slots and says why', () => {
     Note: 'No LTA key',
   });
 });
+
+test('a search result is one stop for the stop screen, not a home slot', () => {
+  const stop = { code: '83139', name: '', rows: [], note: 'No buses now. Check the code?' };
+  assert.deepStrictEqual(protocol.resultMessage(stop), {
+    Cmd: protocol.CMD.RESULT,
+    StopCode: '83139',
+    StopName: '',
+    Rows: [0],
+    Note: 'No buses now. Check the code?',
+  });
+  assert.strictEqual(protocol.CMD.SEARCH, 5);
+  assert.strictEqual(protocol.CMD.RESULT, 6);
+});

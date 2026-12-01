@@ -20,30 +20,120 @@
 #include "ui/stop_list_window.h"
 #include "util/time_fmt.h"
 
+// LTA updates every 20 seconds; asking more often than this only costs battery.
+#define AUTO_REFRESH_MS (30 * 1000)
+
 // static, so they live for the whole app without taking heap. The windows
 // only read them.
 static StopGroup s_home_stops;  // the favourite slots, filled by the phone
 static StopGroup s_one_stop;    // the stop a search, nearby or bookmark opens
 static ArrivalsWindow *s_home;
+static ArrivalsWindow *s_stop_window;  // while the stop screen is open
 
-// --- Opening a single stop ------------------------------------------------------
+// The stop screen shows a searched stop, with live times; false while it
+// shows made-up data (Nearby and Bookmarks until M8 and M9).
+static bool s_one_stop_live;
 
-static void open_stop(const char *code, const char *name) {
+// The arrivals screen on show, or NULL in a menu: the one auto-refresh fetches.
+static const StopGroup *s_visible;
+
+static AppTimer *s_auto_refresh;
+static time_t s_home_data_at;  // when the home times are from: live, or the saved ones
+static time_t s_home_live_at;  // when live home times last arrived; 0 if not yet
+static time_t s_launch_s;
+static uint16_t s_launch_ms;
+
+// --- Small helpers --------------------------------------------------------------
+
+static int32_t ms_since_launch(void) {
+  time_t s;
+  uint16_t ms;
+  time_ms(&s, &ms);
+  return (int32_t)(s - s_launch_s) * 1000 + (int32_t)ms - (int32_t)s_launch_ms;
+}
+
+// "Updated 20:41", in the watch's 12- or 24-hour style.
+static void set_updated_status(StopGroup *g, time_t when) {
+  char clock[8];
+  char status[24];
+  strftime(clock, sizeof clock, clock_is_24h_style() ? "%H:%M" : "%I:%M", localtime(&when));
+  const bool drop_zero = clock[0] == '0' && !clock_is_24h_style();  // "8:41", not "08:41"
+  snprintf(status, sizeof status, "Updated %s", drop_zero ? clock + 1 : clock);
+  stop_group_set_status(g, status);
+}
+
+static void schedule_auto_refresh(void);
+
+// --- The stop screen --------------------------------------------------------------
+
+// Asks the phone for every bus at the searched stop. The times on screen stay
+// until the new ones arrive.
+static void fetch_searched_stop(bool first) {
+  StopArrivals *stop = &s_one_stop.stops[0];
+  if (!comms_request_search(stop->stop_code)) {
+    if (first) {
+      arrivals_set_note(stop, connection_service_peek_pebble_app_connection()
+                                  ? "Couldn't ask the phone" : "No phone connection");
+      stop_group_set_status(&s_one_stop, NULL);
+    }
+    return;
+  }
+  stop->loading = true;
+  stop_group_set_status(&s_one_stop, first ? "Loading..." : "Updating...");
+}
+
+// Select on the stop screen.
+static void refresh_stop_screen(void) {
+  if (s_one_stop_live) {
+    fetch_searched_stop(false);
+    arrivals_window_refresh(s_stop_window);
+    schedule_auto_refresh();
+  }
+}
+
+static void on_arrivals_shown(const StopGroup *stops, bool shown) {
+  if (shown) {
+    s_visible = stops;
+  } else if (s_visible == stops) {
+    s_visible = NULL;
+  }
+  if (!shown && stops == &s_one_stop) {
+    s_stop_window = NULL;  // it only leaves the screen by closing
+  }
+}
+
+static void open_stop_screen(void) {
+  s_stop_window = arrivals_window_push(&s_one_stop, (ArrivalsHandlers){
+    .refresh = refresh_stop_screen,
+    .shown = on_arrivals_shown,
+  });
+}
+
+// A stop from Nearby or Bookmarks: still made-up data (M8, M9).
+static void open_demo_stop(const char *code, const char *name) {
+  s_one_stop_live = false;
   demo_stop_fill(&s_one_stop, code, name, time(NULL));
-  arrivals_window_push(&s_one_stop, NULL, NULL);
+  open_stop_screen();
 }
 
 static void on_nearby_picked(int index) {
-  open_stop(DEMO_NEARBY[index].code, DEMO_NEARBY[index].name);
+  open_demo_stop(DEMO_NEARBY[index].code, DEMO_NEARBY[index].name);
 }
 
 static void on_bookmark_picked(int index) {
-  open_stop(DEMO_BOOKMARKS[index].code, DEMO_BOOKMARKS[index].name);
+  open_demo_stop(DEMO_BOOKMARKS[index].code, DEMO_BOOKMARKS[index].name);
 }
 
+// The digit picker's code: every bus at that stop, live.
 static void on_code_entered(const char *code) {
-  // The stop's real name comes with LTA's stop list (M8).
-  open_stop(code, "Searched stop");
+  s_one_stop_live = true;
+  stop_group_init(&s_one_stop);
+  // The stop's real name comes with LTA's stop list (M8); the code shows
+  // on the right of the header meanwhile.
+  stop_group_add(&s_one_stop, code, "Bus stop");
+  fetch_searched_stop(true);
+  open_stop_screen();
+  schedule_auto_refresh();
 }
 
 // --- The More menu ------------------------------------------------------------
@@ -68,73 +158,7 @@ static void open_more(void) {
   });
 }
 
-// --- Keeping the home screen fresh --------------------------------------------
-
-// LTA updates every 20 seconds; asking more often than this only costs battery.
-#define AUTO_REFRESH_MS (30 * 1000)
-
-static AppTimer *s_auto_refresh;
-static time_t s_live_at;  // when live times last arrived; 0 if not yet this launch
-static time_t s_launch_s;
-static uint16_t s_launch_ms;
-
-static int32_t ms_since_launch(void) {
-  time_t s;
-  uint16_t ms;
-  time_ms(&s, &ms);
-  return (int32_t)(s - s_launch_s) * 1000 + (int32_t)ms - (int32_t)s_launch_ms;
-}
-
-static void auto_refresh(void *context);
-
-// (Re)starts the 30-second countdown to the next quiet refresh.
-static void schedule_auto_refresh(void) {
-  if (s_auto_refresh == NULL || !app_timer_reschedule(s_auto_refresh, AUTO_REFRESH_MS)) {
-    s_auto_refresh = app_timer_register(AUTO_REFRESH_MS, auto_refresh, NULL);
-  }
-}
-
-// Every 30 seconds while the app is open. Quiet: no "Updating..." note, so
-// the screen doesn't flicker; the times just change when new ones arrive.
-static void auto_refresh(void *context) {
-  s_auto_refresh = NULL;
-  if (connection_service_peek_pebble_app_connection()) {
-    comms_request_refresh();
-  }
-  schedule_auto_refresh();
-}
-
-// The times on screen are from this moment: live ones this launch, or the
-// saved ones until then. 0 when there are none.
-static time_t s_data_at;
-
-// "Updated 20:41", in the watch's 12- or 24-hour style.
-static void set_updated_status(void) {
-  char clock[8];
-  char status[24];
-  struct tm *local = localtime(&s_data_at);
-  strftime(clock, sizeof clock, clock_is_24h_style() ? "%H:%M" : "%I:%M", local);
-  snprintf(status, sizeof status, "Updated %s", clock[0] == '0' && !clock_is_24h_style()
-                                                   ? clock + 1 : clock);
-  stop_group_set_status(&s_home_stops, status);
-}
-
-static void on_home_changed(bool live) {
-  if (live) {
-    if (s_live_at == 0) {
-      APP_LOG(APP_LOG_LEVEL_INFO, "First live times %d ms after launch", (int)ms_since_launch());
-    }
-    s_live_at = s_data_at = time(NULL);
-    // "Updating..." stays until every stop has its new times.
-    if (!stop_group_any_loading(&s_home_stops)) {
-      set_updated_status();
-    }
-  } else if (stop_group_count(&s_home_stops) == 0) {
-    // The phone says why there's nothing to show; that fills the screen.
-    stop_group_set_status(&s_home_stops, NULL);
-  }
-  arrivals_window_refresh(s_home);
-}
+// --- The home screen ------------------------------------------------------------
 
 // Select on a bus: ask the phone again. The times stay on screen, and the
 // status line says they're being updated until every stop has new ones.
@@ -149,8 +173,8 @@ static void refresh_home(void) {
   schedule_auto_refresh();
 }
 
-// What the screen says while waiting for the phone. With stops to show, the
-// status line says it; with none and no phone, the whole screen does.
+// What the home screen says while waiting for the phone. With stops to show,
+// the status line says it; with none and no phone, the whole screen does.
 static void show_waiting(bool phone_connected) {
   const bool have_stops = stop_group_count(&s_home_stops) > 0;
   if (phone_connected) {
@@ -160,7 +184,7 @@ static void show_waiting(bool phone_connected) {
   } else if (have_stops) {
     char age[16];
     char status[32];
-    time_fmt_age(s_data_at, time(NULL), age, sizeof age);
+    time_fmt_age(s_home_data_at, time(NULL), age, sizeof age);
     snprintf(status, sizeof status, "No phone. Saved %s", age);
     stop_group_set_loading(&s_home_stops, false);
     stop_group_set_status(&s_home_stops, status);
@@ -177,19 +201,81 @@ static void on_phone_connection(bool connected) {
   arrivals_window_refresh(s_home);
 }
 
+// --- Messages from the phone ------------------------------------------------------
+
+static void on_data_changed(StopGroup *group, bool live) {
+  if (group == &s_one_stop) {
+    if (live) {
+      // "Updated" only when buses came back; otherwise the stop's note says why.
+      if (arrivals_count(&s_one_stop.stops[0]) > 0) {
+        set_updated_status(&s_one_stop, time(NULL));
+      } else {
+        stop_group_set_status(&s_one_stop, NULL);
+      }
+    }
+    arrivals_window_refresh(s_stop_window);
+    return;
+  }
+
+  if (live) {
+    if (s_home_live_at == 0) {
+      APP_LOG(APP_LOG_LEVEL_INFO, "First live times %d ms after launch", (int)ms_since_launch());
+    }
+    s_home_live_at = s_home_data_at = time(NULL);
+    // "Updating..." stays until every stop has its new times.
+    if (!stop_group_any_loading(&s_home_stops)) {
+      set_updated_status(&s_home_stops, s_home_data_at);
+    }
+  } else if (stop_group_count(&s_home_stops) == 0) {
+    // The phone says why there's nothing to show; that fills the screen.
+    stop_group_set_status(&s_home_stops, NULL);
+  }
+  arrivals_window_refresh(s_home);
+}
+
+// --- Refreshing by itself ---------------------------------------------------------
+
+static void auto_refresh(void *context);
+
+// (Re)starts the 30-second countdown to the next quiet refresh.
+static void schedule_auto_refresh(void) {
+  if (s_auto_refresh == NULL || !app_timer_reschedule(s_auto_refresh, AUTO_REFRESH_MS)) {
+    s_auto_refresh = app_timer_register(AUTO_REFRESH_MS, auto_refresh, NULL);
+  }
+}
+
+// Every 30 seconds, the arrivals screen on show is fetched again. Quiet: no
+// "Updating...", so the screen doesn't flicker; the times just change. In a
+// menu, nothing is fetched.
+static void auto_refresh(void *context) {
+  s_auto_refresh = NULL;
+  if (connection_service_peek_pebble_app_connection()) {
+    if (s_visible == &s_home_stops) {
+      comms_request_refresh();
+    } else if (s_visible == &s_one_stop && s_one_stop_live) {
+      comms_request_search(s_one_stop.stops[0].stop_code);
+    }
+  }
+  schedule_auto_refresh();
+}
+
 // --- App lifecycle --------------------------------------------------------------
 
 static void prv_init(void) {
   time_ms(&s_launch_s, &s_launch_ms);
 
   // The last saved home screen shows at once; the phone's times replace it.
-  if (!home_cache_load(&s_home_stops, &s_data_at)) {
-    s_data_at = 0;
+  if (!home_cache_load(&s_home_stops, &s_home_data_at)) {
+    s_home_data_at = 0;
   }
   show_waiting(connection_service_peek_pebble_app_connection());
 
-  s_home = arrivals_window_push(&s_home_stops, open_more, refresh_home);
-  comms_init(&s_home_stops, on_home_changed);
+  s_home = arrivals_window_push(&s_home_stops, (ArrivalsHandlers){
+    .more = open_more,
+    .refresh = refresh_home,
+    .shown = on_arrivals_shown,
+  });
+  comms_init(&s_home_stops, &s_one_stop, on_data_changed);
   connection_service_subscribe((ConnectionHandlers){
     .pebble_app_connection_handler = on_phone_connection,
   });
@@ -203,8 +289,8 @@ static void prv_deinit(void) {
   connection_service_unsubscribe();
   comms_deinit();
   // Saved only if live times arrived, stamped with when they did.
-  if (s_live_at != 0) {
-    home_cache_save(&s_home_stops, s_live_at);
+  if (s_home_live_at != 0) {
+    home_cache_save(&s_home_stops, s_home_live_at);
   }
   // Every window frees itself when it closes.
 }

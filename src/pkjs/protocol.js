@@ -11,6 +11,8 @@ var CMD = {
   SLOTS: 3,  // no slots, and a note for the whole screen saying why
   REFRESH: 1,  // from the watch: fetch the slots again
   LOADING: 4,  // like STOP, but a placeholder: the watch keeps the times it has
+  SEARCH: 5,   // from the watch: every bus at StopCode, for the stop screen
+  RESULT: 6,   // to the watch: the answer to SEARCH
 };
 
 var MAX_STOPS = 4;
@@ -74,6 +76,17 @@ function loadingMessage(slot, slotCount, stop) {
   return message;
 }
 
+// The answer to a search: one stop for the watch's stop screen.
+function resultMessage(stop) {
+  return {
+    Cmd: CMD.RESULT,
+    StopCode: stop.code,
+    StopName: stop.name || '',
+    Rows: packRows(stop.rows),
+    Note: stop.note || '',
+  };
+}
+
 // No slots to show, and why: the whole screen shows `note`.
 function statusMessage(note) {
   return { Cmd: CMD.SLOTS, SlotCount: 0, Note: note || '' };
@@ -100,6 +113,7 @@ module.exports = {
   packRows: packRows,
   stopMessage: stopMessage,
   loadingMessage: loadingMessage,
+  resultMessage: resultMessage,
   statusMessage: statusMessage,
   stopMessages: stopMessages,
 };
