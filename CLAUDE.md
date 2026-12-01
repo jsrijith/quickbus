@@ -46,6 +46,16 @@ The watch has no internet. Phone-side PebbleKit JS (`src/pkjs/`) calls LTA DataM
 
 The LTA AccountKey is typed into the settings page and saved on the phone. Never commit a key, and never write one into a file in the repo, including test fixtures.
 
+On the PC, `node scripts/lta_arrivals.js <stop> [10,20] [--save name]` fetches live arrivals with the same `lta.js` and `parse.js` the phone runs. It reads the key from `LTA_KEY` or `~/.config/quickbus/lta_key`, which is outside the repo, and never prints it. `--save` writes the raw response to `tests/fixtures/lta/recorded/`, where `parse.test.js` checks every file. Check any new recording before committing it.
+
+## LTA DataMall
+
+The source is LTA's API User Guide (version 6.11, 30 Oct 2026), section 2.1:
+
+- `GET https://datamall2.mytransport.sg/ltaodataservice/v3/BusArrival?BusStopCode=<5 digits>`, with the key in the `AccountKey` header. The data updates every 20 seconds.
+- Each service has `NextBus`, `NextBus2` and `NextBus3`. A slot with no bus has blank strings. A service that isn't running is **left out of the response**, and the response can be empty during maintenance. So a chosen bus with no data still gets a row, shown as `- - -`.
+- LTA's advice for apps, which QuickBus follows: round minutes **down**, and colour the load green (SEA), amber (SDA) and red (LSD).
+
 ## Workflow
 
 - Every change goes on a branch (one per milestone or fix), never on `main`.
