@@ -55,6 +55,10 @@
     ],
     "capabilities": [
       "configurable"
-    ]
+    ],
+    "images": {
+      "list": "https://raw.githubusercontent.com/jsrijith/quickbus/main/docs/images/icon.png",
+      "listTintable": true
+    }
   }
 }
