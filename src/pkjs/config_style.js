@@ -29,6 +29,9 @@ module.exports = function () {
     '.qb-slot > .component:nth-child(2) { padding-right: 0.2rem !important; }',
     '.qb-slot > .component:nth-child(3) { padding-left: 0.2rem !important; }',
     '.component-submit { padding-top: 0.6rem !important; }',
+    // The data notice at the end: small, after Save.
+    '.component-submit ~ .component-text { font-size: 0.75rem; line-height: 1.3; }',
+    '.component-text a { color: #a4a4a4; }',
   ].join('\n');
 
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {

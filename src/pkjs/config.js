@@ -55,4 +55,15 @@ module.exports = [
     ],
   },
   { type: 'submit', defaultValue: 'Save' },
+  // Required by the Singapore Open Data Licence, under which LTA publishes
+  // the data: a notice of the source, linking to the licence. Also says
+  // QuickBus isn't LTA's, which the licence asks apps not to suggest.
+  {
+    type: 'text',
+    defaultValue: 'Contains information from LTA DataMall (Bus Arrival and Bus Stops), ' +
+      'accessed live, which is made available under the terms of the ' +
+      '<a href="https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html">' +
+      'Singapore Open Data Licence version 1.0</a>. ' +
+      'QuickBus is not affiliated with or endorsed by LTA.',
+  },
 ];
