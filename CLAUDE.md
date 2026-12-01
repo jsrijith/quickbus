@@ -13,7 +13,7 @@ pebble install --phone <phone-ip>    # install on the watch through the Android 
 pebble logs --phone <phone-ip>       # watch and phone logs
 ```
 
-The Android Pebble app needs **Developer Connection** turned on for `--phone`.
+For `--phone`, turn on the developer connection from the **Devices** tab of the Android Pebble app (port 9000). The first time the app is installed, the phone asks you to approve each Internet domain in `usesPermissions`. Machine-specific details, such as the phone's IP, are in `CLAUDE.local.md`, which isn't committed.
 
 ## Architecture
 
