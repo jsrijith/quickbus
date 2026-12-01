@@ -52,14 +52,19 @@ static int32_t ms_since_launch(void) {
   return (int32_t)(s - s_launch_s) * 1000 + (int32_t)ms - (int32_t)s_launch_ms;
 }
 
-// "Updated 20:41", in the watch's 12- or 24-hour style.
-static void set_updated_status(StopGroup *g, time_t when) {
+// "Updated 20:41" (or another word before the time), in the watch's 12- or
+// 24-hour style.
+static void set_time_status(StopGroup *g, const char *word, time_t when) {
   char clock[8];
   char status[24];
   strftime(clock, sizeof clock, clock_is_24h_style() ? "%H:%M" : "%I:%M", localtime(&when));
   const bool drop_zero = clock[0] == '0' && !clock_is_24h_style();  // "8:41", not "08:41"
-  snprintf(status, sizeof status, "Updated %s", drop_zero ? clock + 1 : clock);
+  snprintf(status, sizeof status, "%s %s", word, drop_zero ? clock + 1 : clock);
   stop_group_set_status(g, status);
+}
+
+static void set_updated_status(StopGroup *g, time_t when) {
+  set_time_status(g, "Updated", when);
 }
 
 static void schedule_auto_refresh(void);
@@ -206,11 +211,12 @@ static void on_phone_connection(bool connected) {
 static void on_data_changed(StopGroup *group, bool live) {
   if (group == &s_one_stop) {
     if (live) {
-      // "Updated" only when buses came back; otherwise the stop's note says why.
+      // "Updated" when buses came back; otherwise "Checked", and the stop's
+      // note says why. The line always stays, so the screen never jumps.
       if (arrivals_count(&s_one_stop.stops[0]) > 0) {
         set_updated_status(&s_one_stop, time(NULL));
       } else {
-        stop_group_set_status(&s_one_stop, NULL);
+        set_time_status(&s_one_stop, "Checked", time(NULL));
       }
     }
     arrivals_window_refresh(s_stop_window);

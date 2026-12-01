@@ -131,12 +131,20 @@ static void draw_bus_row(GContext *ctx, const Layer *cell, const BusRow *row) {
   }
 }
 
-// A stop's note, such as "Loading..." or "LTA didn't answer": small grey text.
+// Notes and messages can't be picked, so they never look picked: the menu's
+// highlight is painted over in the normal colours.
+static void draw_unselectable(GContext *ctx, const Layer *cell, GColor text) {
+  if (menu_cell_layer_is_highlighted(cell)) {
+    graphics_context_set_fill_color(ctx, GColorWhite);
+    graphics_fill_rect(ctx, layer_get_bounds(cell), 0, GCornerNone);
+  }
+  graphics_context_set_text_color(ctx, text);
+}
+
+// A stop's problem, such as "LTA didn't answer": small grey text.
 static void draw_note_row(GContext *ctx, const Layer *cell, const char *note) {
   const GRect bounds = layer_get_bounds(cell);
-  if (!menu_cell_layer_is_highlighted(cell)) {
-    graphics_context_set_text_color(ctx, GColorDarkGray);
-  }
+  draw_unselectable(ctx, cell, GColorDarkGray);
   graphics_draw_text(ctx, note, fonts_get_system_font(FONT_KEY_GOTHIC_18),
                      GRect(MARGIN, 1, bounds.size.w - 2 * MARGIN, 22),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
@@ -145,6 +153,7 @@ static void draw_note_row(GContext *ctx, const Layer *cell, const char *note) {
 // The group's note when there are no stops, such as "No phone connection".
 static void draw_message_row(GContext *ctx, const Layer *cell, const char *note) {
   const GRect bounds = layer_get_bounds(cell);
+  draw_unselectable(ctx, cell, GColorBlack);
   graphics_draw_text(ctx, note, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
                      GRect(MARGIN * 2, 8, bounds.size.w - 4 * MARGIN, bounds.size.h - 12),
                      GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
@@ -232,8 +241,9 @@ static void select_click(MenuLayer *menu, MenuIndex *index, void *context) {
       w->handlers.more();
       break;
     case SECTION_STOP:
-    case SECTION_MESSAGE:
-      if (w->handlers.refresh != NULL) {
+      // Only a bus refreshes; a note has nothing to pick.
+      if (w->handlers.refresh != NULL &&
+          bus_at(stop_group_stop(w->stops, index->section), index->row) != NULL) {
         w->handlers.refresh();
       }
       break;

@@ -17,7 +17,7 @@ typedef struct ArrivalsWindow ArrivalsWindow;
 typedef struct {
   // Select on the More row. If NULL, there is no More row.
   void (*more)(void);
-  // Select on a bus, a note or the screen's message: fetch again. May be NULL.
+  // Select on a bus: fetch again. Notes and messages can't be picked. May be NULL.
   void (*refresh)(void);
   // The window came on screen (true) or left it (false), such as when
   // another window opened on top. May be NULL.
