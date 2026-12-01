@@ -13,6 +13,7 @@
 #include "comms/comms.h"
 #include "demo/demo_data.h"
 #include "model/stop_group.h"
+#include "model/stop_list.h"
 #include "storage/home_cache.h"
 #include "ui/arrivals_window.h"
 #include "ui/code_entry_window.h"
@@ -29,9 +30,12 @@ static StopGroup s_home_stops;  // the favourite slots, filled by the phone
 static StopGroup s_one_stop;    // the stop a search, nearby or bookmark opens
 static ArrivalsWindow *s_home;
 static ArrivalsWindow *s_stop_window;  // while the stop screen is open
+static StopList s_nearby;              // the stops around the phone
+static StopList s_bookmarks;           // made up until M9
+static StopListWindow *s_nearby_window;  // while the Nearby list is open
 
-// The stop screen shows a searched stop, with live times; false while it
-// shows made-up data (Nearby and Bookmarks until M8 and M9).
+// The stop screen shows a searched or nearby stop, with live times; false
+// while it shows made-up data (Bookmarks, until M9).
 static bool s_one_stop_live;
 
 // The arrivals screen on show, or NULL in a menu: the one auto-refresh fetches.
@@ -114,41 +118,58 @@ static void open_stop_screen(void) {
   });
 }
 
-// A stop from Nearby or Bookmarks: still made-up data (M8, M9).
+// A bookmark: still made-up data (M9).
 static void open_demo_stop(const char *code, const char *name) {
   s_one_stop_live = false;
   demo_stop_fill(&s_one_stop, code, name, time(NULL));
   open_stop_screen();
 }
 
-static void on_nearby_picked(int index) {
-  open_demo_stop(DEMO_NEARBY[index].code, DEMO_NEARBY[index].name);
+static void on_bookmark_picked(const StopListEntry *entry) {
+  open_demo_stop(entry->code, entry->name);
 }
 
-static void on_bookmark_picked(int index) {
-  open_demo_stop(DEMO_BOOKMARKS[index].code, DEMO_BOOKMARKS[index].name);
-}
-
-// The digit picker's code: every bus at that stop, live.
-static void on_code_entered(const char *code) {
+// Every bus at `code`, live. The phone fills in the name from LTA's stop
+// list when `name` isn't known yet; the code shows on the right meanwhile.
+static void open_live_stop(const char *code, const char *name) {
   s_one_stop_live = true;
   stop_group_init(&s_one_stop);
-  // The stop's real name comes with LTA's stop list (M8); the code shows
-  // on the right of the header meanwhile.
-  stop_group_add(&s_one_stop, code, "Bus stop");
+  stop_group_add(&s_one_stop, code, name);
   fetch_searched_stop(true);
   open_stop_screen();
   schedule_auto_refresh();
 }
 
+static void on_code_entered(const char *code) {
+  open_live_stop(code, "Bus stop");
+}
+
+static void on_nearby_picked(const StopListEntry *entry) {
+  open_live_stop(entry->code, entry->name[0] ? entry->name : "Bus stop");
+}
+
+static void on_nearby_closed(void) {
+  s_nearby_window = NULL;
+}
+
 // --- The More menu ------------------------------------------------------------
 
+// The list says what it's doing until the phone answers.
 static void open_nearby(void) {
-  stop_list_window_push("Nearby", DEMO_NEARBY, DEMO_NEARBY_COUNT, on_nearby_picked);
+  stop_list_init(&s_nearby);
+  stop_list_set_note(&s_nearby, comms_request_nearby() ? "Finding nearby stops..."
+                                                      : "No phone connection");
+  s_nearby_window = stop_list_window_push("Nearby", &s_nearby, (StopListHandlers){
+    .select = on_nearby_picked,
+    .closed = on_nearby_closed,
+  });
 }
 
 static void open_bookmarks(void) {
-  stop_list_window_push("Bookmarks", DEMO_BOOKMARKS, DEMO_BOOKMARKS_COUNT, on_bookmark_picked);
+  demo_bookmarks_fill(&s_bookmarks);
+  stop_list_window_push("Bookmarks", &s_bookmarks, (StopListHandlers){
+    .select = on_bookmark_picked,
+  });
 }
 
 static void open_search(void) {
@@ -207,6 +228,10 @@ static void on_phone_connection(bool connected) {
 }
 
 // --- Messages from the phone ------------------------------------------------------
+
+static void on_list_changed(StopList *list) {
+  stop_list_window_refresh(s_nearby_window);
+}
 
 static void on_data_changed(StopGroup *group, bool live) {
   if (group == &s_one_stop) {
@@ -281,7 +306,13 @@ static void prv_init(void) {
     .refresh = refresh_home,
     .shown = on_arrivals_shown,
   });
-  comms_init(&s_home_stops, &s_one_stop, on_data_changed);
+  comms_init((CommsConfig){
+    .home = &s_home_stops,
+    .searched = &s_one_stop,
+    .nearby = &s_nearby,
+    .stops_changed = on_data_changed,
+    .list_changed = on_list_changed,
+  });
   connection_service_subscribe((ConnectionHandlers){
     .pebble_app_connection_handler = on_phone_connection,
   });

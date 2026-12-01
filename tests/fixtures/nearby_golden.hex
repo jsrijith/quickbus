@@ -1,0 +1,19 @@
+# The bytes of a list of stops, as the phone sends them to the watch in the
+# Stops message key (Nearby). Both sides test against this file:
+#   tests/pkjs/nearby.test.js    the phone packs these stops into these bytes
+#   tests/c/test_stop_list.c     the watch unpacks these bytes into these stops
+#
+# Layout (numbers little-endian):
+#   1 byte            number of stops, 0..10
+#   then for each stop:
+#     5 bytes         stop code
+#     2 bytes         distance in metres (65535 = unknown)
+#     1 byte          name length, 0..31, then the name's bytes
+#
+# The stops:
+#   83139   80 m     "Opp Blk 1"
+#   01012   1234 m   "Hotel Grand Pacific"
+
+02
+3833313339 5000 09 4f707020426c6b2031
+3031303132 d204 13 486f74656c204772616e642050616369666963

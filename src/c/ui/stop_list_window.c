@@ -2,23 +2,29 @@
 
 #include <pebble.h>
 
+#include "util/distance_fmt.h"
+
 #define HEADER_HEIGHT 28
 #define ROW_HEIGHT 52
+#define NOTE_ROW_HEIGHT 96
 #define MARGIN 6
 
-typedef struct {
+struct StopListWindow {
   Window *window;
   StatusBarLayer *status_bar;
   MenuLayer *menu;
   const char *title;
-  const StopListEntry *entries;
-  int count;
-  StopListSelectHandler on_select;
-} StopListWindow;
+  const StopList *list;
+  StopListHandlers handlers;
+};
+
+static bool showing_note(const StopListWindow *w) {
+  return w->list->count == 0;
+}
 
 static uint16_t get_num_rows(MenuLayer *menu, uint16_t section, void *context) {
   StopListWindow *w = context;
-  return (uint16_t)w->count;
+  return showing_note(w) ? (w->list->note[0] ? 1 : 0) : (uint16_t)w->list->count;
 }
 
 static int16_t get_header_height(MenuLayer *menu, uint16_t section, void *context) {
@@ -26,7 +32,8 @@ static int16_t get_header_height(MenuLayer *menu, uint16_t section, void *contex
 }
 
 static int16_t get_cell_height(MenuLayer *menu, MenuIndex *index, void *context) {
-  return ROW_HEIGHT;
+  StopListWindow *w = context;
+  return showing_note(w) ? NOTE_ROW_HEIGHT : ROW_HEIGHT;
 }
 
 static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void *context) {
@@ -40,26 +47,39 @@ static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
 
-// The name on top; the code and detail, such as "83139   120 m", below.
+// The note while the list is empty: large black text, never looking picked.
+static void draw_note(GContext *ctx, const Layer *cell, const char *note) {
+  const GRect bounds = layer_get_bounds(cell);
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
+  graphics_context_set_text_color(ctx, GColorBlack);
+  graphics_draw_text(ctx, note, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
+                     GRect(MARGIN * 2, 8, bounds.size.w - 4 * MARGIN, bounds.size.h - 12),
+                     GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
+}
+
+// The name on top; the code and distance, such as "83139   80 m", below.
 static void draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *context) {
   StopListWindow *w = context;
-  if (index->row >= w->count) {
+  if (showing_note(w)) {
+    draw_note(ctx, cell, w->list->note);
     return;
   }
-  const StopListEntry *entry = &w->entries[index->row];
-  char subtitle[40];
-  if (entry->detail != NULL) {
-    snprintf(subtitle, sizeof subtitle, "%s   %s", entry->code, entry->detail);
-  } else {
-    snprintf(subtitle, sizeof subtitle, "%s", entry->code);
+  if (index->row >= w->list->count) {
+    return;
   }
-  menu_cell_basic_draw(ctx, cell, entry->name, subtitle, NULL);
+  const StopListEntry *entry = &w->list->entries[index->row];
+  char distance[12];
+  char subtitle[24];
+  distance_fmt(entry->meters, distance, sizeof distance);
+  snprintf(subtitle, sizeof subtitle, distance[0] ? "%s   %s" : "%s", entry->code, distance);
+  menu_cell_basic_draw(ctx, cell, entry->name[0] ? entry->name : "Bus stop", subtitle, NULL);
 }
 
 static void select_click(MenuLayer *menu, MenuIndex *index, void *context) {
   StopListWindow *w = context;
-  if (index->row < w->count) {
-    w->on_select(index->row);
+  if (!showing_note(w) && index->row < w->list->count) {
+    w->handlers.select(&w->list->entries[index->row]);
   }
 }
 
@@ -92,19 +112,21 @@ static void window_unload(Window *window) {
   menu_layer_destroy(w->menu);
   status_bar_layer_destroy(w->status_bar);
   window_destroy(window);
+  if (w->handlers.closed != NULL) {
+    w->handlers.closed();
+  }
   free(w);
 }
 
-void stop_list_window_push(const char *title, const StopListEntry *entries, int count,
-                           StopListSelectHandler on_select) {
+StopListWindow *stop_list_window_push(const char *title, const StopList *list,
+                                      StopListHandlers handlers) {
   StopListWindow *w = calloc(1, sizeof *w);
   if (w == NULL) {
-    return;
+    return NULL;
   }
   w->title = title;
-  w->entries = entries;
-  w->count = count;
-  w->on_select = on_select;
+  w->list = list;
+  w->handlers = handlers;
   w->window = window_create();
   window_set_user_data(w->window, w);
   window_set_window_handlers(w->window, (WindowHandlers){
@@ -112,4 +134,11 @@ void stop_list_window_push(const char *title, const StopListEntry *entries, int 
     .unload = window_unload,
   });
   window_stack_push(w->window, true);
+  return w;
+}
+
+void stop_list_window_refresh(StopListWindow *w) {
+  if (w != NULL && w->menu != NULL) {
+    menu_layer_reload_data(w->menu);
+  }
 }

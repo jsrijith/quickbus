@@ -11,15 +11,17 @@
 #define CMD_LOADING 4  // like CMD_STOP, but a placeholder (see handle_stop)
 #define CMD_SEARCH 5   // to the phone: every bus at StopCode
 #define CMD_RESULT 6   // the answer to CMD_SEARCH, for the stop screen
+#define CMD_NEARBY 7   // to the phone: the stops around it
+#define CMD_NEARBY_LIST 8  // those stops, or a note saying why there are none
 
 // Big enough for the largest message: one stop with 16 buses is about 450
 // bytes. The watch only sends small requests.
 #define INBOX_SIZE 1024
 #define OUTBOX_SIZE 64
 
+static CommsConfig s_config;
 static StopGroup *s_home;
 static StopGroup *s_searched;  // the stop screen's one stop
-static CommsChangedHandler s_on_change;
 
 // The phone sends JS numbers as 4-byte ints, but read any int size safely.
 static bool tuple_int(const Tuple *t, int32_t *out) {
@@ -97,7 +99,22 @@ static void handle_result(DictionaryIterator *iter) {
   }
   arrivals_set_note(stop, tuple_text(dict_find(iter, MESSAGE_KEY_Note)));
   stop->loading = false;
-  s_on_change(s_searched, true);
+  s_config.stops_changed(s_searched, true);
+}
+
+// The Nearby list, or a note saying why it's empty.
+static void handle_nearby_list(DictionaryIterator *iter) {
+  const Tuple *stops = dict_find(iter, MESSAGE_KEY_Stops);
+  if (stops == NULL || stops->type != TUPLE_BYTE_ARRAY) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Nearby message is missing its stops");
+    return;
+  }
+  StopList *list = s_config.nearby;
+  if (!stop_list_unpack(list, stops->value->data, stops->length)) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Nearby: malformed stops (%d bytes)", (int)stops->length);
+  }
+  stop_list_set_note(list, tuple_text(dict_find(iter, MESSAGE_KEY_Note)));
+  s_config.list_changed(list);
 }
 
 static void inbox_received(DictionaryIterator *iter, void *context) {
@@ -107,6 +124,10 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   }
   if (cmd == CMD_RESULT) {
     handle_result(iter);
+    return;
+  }
+  if (cmd == CMD_NEARBY_LIST) {
+    handle_nearby_list(iter);
     return;
   }
   if (cmd == CMD_STOP || cmd == CMD_LOADING) {
@@ -124,17 +145,17 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if (tuple_int(dict_find(iter, MESSAGE_KEY_SlotCount), &count)) {
     stop_group_truncate(s_home, (int)count);
   }
-  s_on_change(s_home, cmd == CMD_STOP);
+  s_config.stops_changed(s_home, cmd == CMD_STOP);
 }
 
 static void inbox_dropped(AppMessageResult reason, void *context) {
   APP_LOG(APP_LOG_LEVEL_WARNING, "Message dropped: %d", (int)reason);
 }
 
-void comms_init(StopGroup *home, StopGroup *searched, CommsChangedHandler on_change) {
-  s_home = home;
-  s_searched = searched;
-  s_on_change = on_change;
+void comms_init(CommsConfig config) {
+  s_config = config;
+  s_home = config.home;
+  s_searched = config.searched;
   app_message_register_inbox_received(inbox_received);
   app_message_register_inbox_dropped(inbox_dropped);
   app_message_open(INBOX_SIZE, OUTBOX_SIZE);
@@ -156,6 +177,15 @@ bool comms_request_search(const char *stop_code) {
   }
   dict_write_int32(out, MESSAGE_KEY_Cmd, CMD_SEARCH);
   dict_write_cstring(out, MESSAGE_KEY_StopCode, stop_code);
+  return app_message_outbox_send() == APP_MSG_OK;
+}
+
+bool comms_request_nearby(void) {
+  DictionaryIterator *out;
+  if (app_message_outbox_begin(&out) != APP_MSG_OK) {
+    return false;
+  }
+  dict_write_int32(out, MESSAGE_KEY_Cmd, CMD_NEARBY);
   return app_message_outbox_send() == APP_MSG_OK;
 }
 

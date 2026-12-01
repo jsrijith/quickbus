@@ -13,6 +13,8 @@ var CMD = {
   LOADING: 4,  // like STOP, but a placeholder: the watch keeps the times it has
   SEARCH: 5,   // from the watch: every bus at StopCode, for the stop screen
   RESULT: 6,   // to the watch: the answer to SEARCH
+  NEARBY: 7,   // from the watch: the stops around the phone
+  NEARBY_LIST: 8,  // to the watch: those stops (Stops), or why there are none (Note)
 };
 
 var MAX_STOPS = 4;

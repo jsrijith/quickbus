@@ -10,6 +10,7 @@ var search = require('./search');
 var createSender = require('./sender').createSender;
 var settings = require('./settings');
 var stops = require('./stops');
+var nearby = require('./nearby');
 
 // Clay builds the settings page. autoHandleEvents is off so that Clay never
 // sends the form to the watch: the LTA key must stay on the phone.
@@ -29,7 +30,7 @@ var sender = createSender(
 // LTA's stop list, in memory. Loaded from the phone's storage at launch, and
 // downloaded in the background when missing or a week old.
 var stopIndex = stops.makeIndex([]);
-var stopsDownloading = false;
+var stopsWaiting = null;  // while downloading: callbacks for when it ends
 
 function loadStops() {
   var saved = stops.load(localStorage, Date.now());
@@ -39,17 +40,29 @@ function loadStops() {
   return saved.stale;
 }
 
-function downloadStops() {
-  var apiKey = settings.load(localStorage).apiKey;
-  if (stopsDownloading || !apiKey) {
+// Downloads the stop list; done(error), if given, runs when it ends. Asking
+// again while one is running waits for that one.
+function downloadStops(done) {
+  if (stopsWaiting) {
+    if (done) stopsWaiting.push(done);
     return;
   }
-  stopsDownloading = true;
+  var apiKey = settings.load(localStorage).apiKey;
+  if (!apiKey) {
+    if (done) done({ kind: 'no-key' });
+    return;
+  }
+  stopsWaiting = done ? [done] : [];
   var started = Date.now();
+  function finish(error) {
+    var waiting = stopsWaiting;
+    stopsWaiting = null;
+    waiting.forEach(function (callback) { callback(error); });
+  }
   stops.download(apiKey, lta.getJson, function (error, list) {
-    stopsDownloading = false;
     if (error) {
       console.log('Stop list download failed: ' + error.kind);
+      finish(error);
       return;
     }
     stopIndex = stops.makeIndex(list);
@@ -57,6 +70,24 @@ function downloadStops() {
     console.log('Stop list: ' + list.length + ' stops, ' + stops.pack(list).length +
                 ' characters, in ' + (Date.now() - started) + ' ms; ' +
                 (stored ? 'saved on the phone' : 'too big to save, kept for this session'));
+    finish(null);
+  });
+}
+
+// The stops around the phone, for the watch's Nearby list.
+function findNearby() {
+  nearby.findNearby({
+    stopsReady: function () { return stopIndex.count > 0; },
+    getStops: function () { return stopIndex.list; },
+    downloadStops: downloadStops,
+    getPosition: function (ok, fail) {
+      navigator.geolocation.getCurrentPosition(ok, fail, {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 60000,  // a position from the last minute is good enough
+      });
+    },
+    send: function (message) { sender.enqueue([message]); },
   });
 }
 
@@ -109,6 +140,8 @@ Pebble.addEventListener('appmessage', function (e) {
     refreshHome(false);
   } else if (payload.Cmd === protocol.CMD.SEARCH) {
     searchStop(payload.StopCode);
+  } else if (payload.Cmd === protocol.CMD.NEARBY) {
+    findNearby();
   }
 });
 

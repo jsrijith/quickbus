@@ -2,6 +2,8 @@
 
 #include <stddef.h>
 
+#include "util/distance_fmt.h"
+
 #define MIN(m) ((m) * 60 + 30)  // m minutes and a bit, so it shows as "m"
 #define ARR 30                  // under a minute: "Arr"
 #define NONE (-1)               // no bus in this slot
@@ -48,18 +50,9 @@ void demo_stop_fill(StopGroup *g, const char *code, const char *name, time_t now
             now);
 }
 
-const StopListEntry DEMO_NEARBY[] = {
-  {"Opp Blk 12", "10011", "80 m"},
-  {"Blk 34", "10021", "140 m"},
-  {"Market St", "10031", "210 m"},
-  {"Bef Park Ave", "10041", "320 m"},
-  {"Aft Station Rd", "10051", "450 m"},
-};
-const int DEMO_NEARBY_COUNT = sizeof DEMO_NEARBY / sizeof DEMO_NEARBY[0];
-
-const StopListEntry DEMO_BOOKMARKS[] = {
-  {"Home stop", "20011", NULL},
-  {"Office", "20021", NULL},
-  {"Gym", "20031", NULL},
-};
-const int DEMO_BOOKMARKS_COUNT = sizeof DEMO_BOOKMARKS / sizeof DEMO_BOOKMARKS[0];
+void demo_bookmarks_fill(StopList *list) {
+  stop_list_init(list);
+  stop_list_add(list, "20011", "Home stop", DISTANCE_UNKNOWN);
+  stop_list_add(list, "20021", "Office", DISTANCE_UNKNOWN);
+  stop_list_add(list, "20031", "Gym", DISTANCE_UNKNOWN);
+}

@@ -1,19 +1,25 @@
 // A list of stops to pick from: Nearby (with distances) and Bookmarks share
-// it. Each row is the stop's name, with its code and an optional detail such
-// as "120 m" underneath.
+// it. Each row is the stop's name, with its code and distance ("83139   80 m")
+// underneath. While the list is empty, its note fills the screen instead
+// ("Finding your location...").
 //
-// It reads entries that the caller owns and keeps alive, and calls `on_select`
-// with the picked row's index.
+// It reads a StopList that the caller owns and keeps alive, and never changes
+// it: call stop_list_window_refresh() after the list changes.
 
 #pragma once
 
+#include "model/stop_list.h"
+
+typedef struct StopListWindow StopListWindow;
+
 typedef struct {
-  const char *name;
-  const char *code;
-  const char *detail;  // NULL for none
-} StopListEntry;
+  // Select on a stop.
+  void (*select)(const StopListEntry *entry);
+  // The window closed; its pointer is no longer valid. May be NULL.
+  void (*closed)(void);
+} StopListHandlers;
 
-typedef void (*StopListSelectHandler)(int index);
+StopListWindow *stop_list_window_push(const char *title, const StopList *list,
+                                      StopListHandlers handlers);
 
-void stop_list_window_push(const char *title, const StopListEntry *entries, int count,
-                           StopListSelectHandler on_select);
+void stop_list_window_refresh(StopListWindow *w);

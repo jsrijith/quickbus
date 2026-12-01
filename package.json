@@ -27,7 +27,8 @@
       "StopCode",
       "StopName",
       "Rows",
-      "Note"
+      "Note",
+      "Stops"
     ],
     "resources": {
       "media": []
@@ -40,7 +41,8 @@
             "datamall2.mytransport.sg"
           ]
         }
-      }
+      },
+      "Location"
     ],
     "capabilities": [
       "configurable"
