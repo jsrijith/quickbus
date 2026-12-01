@@ -22,6 +22,9 @@ def configure(ctx):
     Universal configuration: add your change prior to calling ctx.load('pebble_sdk').
     """
     ctx.load('pebble_sdk')
+    # The SDK names the .pbw after the folder it's built in; the release workflow and README
+    # expect quickbus.pbw wherever the repo is checked out.
+    ctx.env.BUNDLE_NAME = 'quickbus.pbw'
 
 
 def run_tests(ctx):
