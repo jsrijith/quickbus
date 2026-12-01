@@ -13,7 +13,8 @@
 typedef struct {
   StopArrivals stops[MAX_STOPS];
   int count;
-  char note[48];  // for the whole screen when there are no stops; "" for none
+  char note[48];    // for the whole screen when there are no stops; "" for none
+  char status[32];  // the thin line under the time, such as "Updated 20:41"
 } StopGroup;
 
 // Empties `g`, with no note.
@@ -42,8 +43,16 @@ bool stop_group_same_stop(const StopGroup *g, int index, const char *stop_code);
 void stop_group_set_note(StopGroup *g, const char *note);
 const char *stop_group_note(const StopGroup *g);
 
-// Sets the same note on every stop, keeping their buses: "Updating...".
-void stop_group_set_stop_notes(StopGroup *g, const char *note);
+// The thin line under the time: "Loading...", "Updated 20:41". NULL or ""
+// for none; cut to fit.
+void stop_group_set_status(StopGroup *g, const char *status);
+const char *stop_group_status(const StopGroup *g);
+
+// Marks every stop as being fetched again (or not), keeping their buses.
+void stop_group_set_loading(StopGroup *g, bool loading);
+
+// Whether any stop is still waiting for its new times.
+bool stop_group_any_loading(const StopGroup *g);
 
 // The stop at `index`, or NULL when there is none.
 const StopArrivals *stop_group_stop(const StopGroup *g, int index);

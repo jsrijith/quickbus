@@ -13,10 +13,12 @@
 #define SERVICE_WIDTH 70
 #define MARGIN 6
 #define LOAD_BAR_HEIGHT 4
+#define STATUS_LINE_HEIGHT 18
 
 struct ArrivalsWindow {
   Window *window;
   StatusBarLayer *status_bar;
+  TextLayer *status_line;  // "Updated 20:41", just under the time
   MenuLayer *menu;
   const StopGroup *stops;
   ArrivalsMoreHandler on_more;
@@ -261,9 +263,18 @@ static void window_load(Window *window) {
   status_bar_layer_set_colors(w->status_bar, GColorOxfordBlue, GColorWhite);
   layer_add_child(root, status_bar_layer_get_layer(w->status_bar));
 
-  const GRect menu_bounds = GRect(0, STATUS_BAR_LAYER_HEIGHT, bounds.size.w,
-                                  bounds.size.h - STATUS_BAR_LAYER_HEIGHT);
-  w->menu = menu_layer_create(menu_bounds);
+  // A thin line under the time for "Loading...", "Updated 20:41" and the like,
+  // in the status bar's colours so it reads as part of it.
+  w->status_line = text_layer_create(GRect(0, STATUS_BAR_LAYER_HEIGHT, bounds.size.w,
+                                           STATUS_LINE_HEIGHT));
+  text_layer_set_background_color(w->status_line, GColorOxfordBlue);
+  text_layer_set_text_color(w->status_line, GColorPictonBlue);
+  text_layer_set_font(w->status_line, fonts_get_system_font(FONT_KEY_GOTHIC_14));
+  text_layer_set_text_alignment(w->status_line, GTextAlignmentCenter);
+  layer_add_child(root, text_layer_get_layer(w->status_line));
+
+  w->menu = menu_layer_create(GRect(0, STATUS_BAR_LAYER_HEIGHT, bounds.size.w,
+                                    bounds.size.h - STATUS_BAR_LAYER_HEIGHT));
   menu_layer_set_callbacks(w->menu, w, (MenuLayerCallbacks){
     .get_num_sections = get_num_sections,
     .get_num_rows = get_num_rows,
@@ -294,6 +305,7 @@ static void window_disappear(Window *window) {
 static void window_unload(Window *window) {
   ArrivalsWindow *w = window_get_user_data(window);
   menu_layer_destroy(w->menu);
+  text_layer_destroy(w->status_line);
   status_bar_layer_destroy(w->status_bar);
   window_destroy(window);
   free(w);
@@ -322,8 +334,26 @@ ArrivalsWindow *arrivals_window_push(const StopGroup *stops, ArrivalsMoreHandler
   return w;
 }
 
+// Shows the status line when there is one, with the list just below it.
+static void layout_status_line(ArrivalsWindow *w) {
+  const char *status = stop_group_status(w->stops);
+  const bool shown = status[0] != '\0';
+  text_layer_set_text(w->status_line, status);
+  layer_set_hidden(text_layer_get_layer(w->status_line), !shown);
+
+  const GRect bounds = layer_get_bounds(window_get_root_layer(w->window));
+  const int top = STATUS_BAR_LAYER_HEIGHT + (shown ? STATUS_LINE_HEIGHT : 0);
+  const GRect frame = GRect(0, top, bounds.size.w, bounds.size.h - top);
+  Layer *menu = menu_layer_get_layer(w->menu);
+  const GRect current = layer_get_frame(menu);
+  if (!grect_equal(&frame, &current)) {
+    layer_set_frame(menu, frame);
+  }
+}
+
 void arrivals_window_refresh(ArrivalsWindow *w) {
   if (w != NULL && w->menu != NULL) {
+    layout_status_line(w);
     menu_layer_reload_data(w->menu);
   }
 }

@@ -6,24 +6,43 @@
 void stop_group_init(StopGroup *g) {
   g->count = 0;
   g->note[0] = '\0';
+  g->status[0] = '\0';
+}
+
+static void copy_text(char *dst, size_t size, const char *src) {
+  strncpy(dst, src ? src : "", size - 1);
+  dst[size - 1] = '\0';
+}
+
+void stop_group_set_status(StopGroup *g, const char *status) {
+  copy_text(g->status, sizeof g->status, status);
+}
+
+const char *stop_group_status(const StopGroup *g) {
+  return g->status;
+}
+
+void stop_group_set_loading(StopGroup *g, bool loading) {
+  for (int i = 0; i < g->count; i++) {
+    g->stops[i].loading = loading;
+  }
+}
+
+bool stop_group_any_loading(const StopGroup *g) {
+  for (int i = 0; i < g->count; i++) {
+    if (g->stops[i].loading) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void stop_group_set_note(StopGroup *g, const char *note) {
-  if (note == NULL) {
-    note = "";
-  }
-  strncpy(g->note, note, sizeof g->note - 1);
-  g->note[sizeof g->note - 1] = '\0';
+  copy_text(g->note, sizeof g->note, note);
 }
 
 const char *stop_group_note(const StopGroup *g) {
   return g->note;
-}
-
-void stop_group_set_stop_notes(StopGroup *g, const char *note) {
-  for (int i = 0; i < g->count; i++) {
-    arrivals_set_note(&g->stops[i], note);
-  }
 }
 
 StopArrivals *stop_group_add(StopGroup *g, const char *stop_code, const char *stop_name) {

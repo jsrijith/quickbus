@@ -35,9 +35,10 @@ static const char *tuple_text(const Tuple *t) {
   return (t != NULL && t->type == TUPLE_CSTRING) ? t->value->cstring : NULL;
 }
 
-// One slot: its stop and its buses. A placeholder (CMD_LOADING) for the stop
-// already in that slot, such as one restored from the saved home screen,
-// keeps its times and only takes the note.
+// One slot: its stop and its buses. A placeholder (CMD_LOADING) marks the
+// slot as loading; if that slot already holds the same stop, such as one
+// restored from the saved home screen, it keeps its times. Real times clear
+// the mark, and bring the slot's problem note if there is one.
 static void handle_stop(DictionaryIterator *iter, bool placeholder) {
   int32_t slot;
   const char *code = tuple_text(dict_find(iter, MESSAGE_KEY_StopCode));
@@ -49,9 +50,8 @@ static void handle_stop(DictionaryIterator *iter, bool placeholder) {
     return;
   }
 
-  const char *note = tuple_text(dict_find(iter, MESSAGE_KEY_Note));
   if (placeholder && stop_group_same_stop(s_home, (int)slot, code)) {
-    arrivals_set_note(&s_home->stops[slot], note);
+    s_home->stops[slot].loading = true;
     stop_group_set_note(s_home, NULL);
     return;
   }
@@ -65,7 +65,8 @@ static void handle_stop(DictionaryIterator *iter, bool placeholder) {
     APP_LOG(APP_LOG_LEVEL_WARNING, "Slot %d: malformed rows (%d bytes)", (int)slot,
             (int)rows->length);
   }
-  arrivals_set_note(stop, note);
+  arrivals_set_note(stop, placeholder ? NULL : tuple_text(dict_find(iter, MESSAGE_KEY_Note)));
+  stop->loading = placeholder;
   // There are stops now, so no note for the whole screen.
   stop_group_set_note(s_home, NULL);
 }

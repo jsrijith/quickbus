@@ -104,52 +104,76 @@ static void auto_refresh(void *context) {
   schedule_auto_refresh();
 }
 
+// The times on screen are from this moment: live ones this launch, or the
+// saved ones until then. 0 when there are none.
+static time_t s_data_at;
+
+// "Updated 20:41", in the watch's 12- or 24-hour style.
+static void set_updated_status(void) {
+  char clock[8];
+  char status[24];
+  struct tm *local = localtime(&s_data_at);
+  strftime(clock, sizeof clock, clock_is_24h_style() ? "%H:%M" : "%I:%M", local);
+  snprintf(status, sizeof status, "Updated %s", clock[0] == '0' && !clock_is_24h_style()
+                                                   ? clock + 1 : clock);
+  stop_group_set_status(&s_home_stops, status);
+}
+
 static void on_home_changed(bool live) {
   if (live) {
     if (s_live_at == 0) {
       APP_LOG(APP_LOG_LEVEL_INFO, "First live times %d ms after launch", (int)ms_since_launch());
     }
-    s_live_at = time(NULL);
+    s_live_at = s_data_at = time(NULL);
+    // "Updating..." stays until every stop has its new times.
+    if (!stop_group_any_loading(&s_home_stops)) {
+      set_updated_status();
+    }
+  } else if (stop_group_count(&s_home_stops) == 0) {
+    // The phone says why there's nothing to show; that fills the screen.
+    stop_group_set_status(&s_home_stops, NULL);
   }
   arrivals_window_refresh(s_home);
 }
 
-// Select on a bus: ask the phone again, keeping the times on screen marked as
-// being updated until the new ones arrive.
+// Select on a bus: ask the phone again. The times stay on screen, and the
+// status line says they're being updated until every stop has new ones.
 static void refresh_home(void) {
   if (!comms_request_refresh()) {
     return;  // a message is already on its way; nothing changes
   }
-  stop_group_set_stop_notes(&s_home_stops, "Updating...");
-  if (stop_group_count(&s_home_stops) == 0) {
-    stop_group_set_note(&s_home_stops, "Loading...");
-  }
+  stop_group_set_loading(&s_home_stops, true);
+  stop_group_set_status(&s_home_stops,
+                        stop_group_count(&s_home_stops) ? "Updating..." : "Loading...");
   arrivals_window_refresh(s_home);
   schedule_auto_refresh();
 }
 
-// What the home screen says while waiting for the phone: on the whole screen
-// when there are no stops, or on each stop when there are saved ones.
-static void set_waiting_notes(bool phone_connected, time_t saved_at) {
-  if (stop_group_count(&s_home_stops) == 0) {
-    stop_group_set_note(&s_home_stops, phone_connected ? "Loading..." : "No phone connection");
-    return;
-  }
+// What the screen says while waiting for the phone. With stops to show, the
+// status line says it; with none and no phone, the whole screen does.
+static void show_waiting(bool phone_connected) {
+  const bool have_stops = stop_group_count(&s_home_stops) > 0;
   if (phone_connected) {
-    stop_group_set_stop_notes(&s_home_stops, "Updating...");
-    return;
+    stop_group_set_note(&s_home_stops, NULL);
+    stop_group_set_loading(&s_home_stops, true);
+    stop_group_set_status(&s_home_stops, have_stops ? "Updating..." : "Loading...");
+  } else if (have_stops) {
+    char age[16];
+    char status[32];
+    time_fmt_age(s_data_at, time(NULL), age, sizeof age);
+    snprintf(status, sizeof status, "No phone. Saved %s", age);
+    stop_group_set_loading(&s_home_stops, false);
+    stop_group_set_status(&s_home_stops, status);
+  } else {
+    stop_group_set_status(&s_home_stops, NULL);
+    stop_group_set_note(&s_home_stops, "No phone connection");
   }
-  char age[16];
-  char note[32];
-  time_fmt_age(saved_at, time(NULL), age, sizeof age);
-  snprintf(note, sizeof note, "No phone. Saved %s", age);
-  stop_group_set_stop_notes(&s_home_stops, note);
 }
 
 // The phone connected or disconnected. When it comes back, its side of the
 // app starts again and sends the slots by itself.
 static void on_phone_connection(bool connected) {
-  set_waiting_notes(connected, s_live_at);
+  show_waiting(connected);
   arrivals_window_refresh(s_home);
 }
 
@@ -159,9 +183,10 @@ static void prv_init(void) {
   time_ms(&s_launch_s, &s_launch_ms);
 
   // The last saved home screen shows at once; the phone's times replace it.
-  time_t saved_at = 0;
-  home_cache_load(&s_home_stops, &saved_at);
-  set_waiting_notes(connection_service_peek_pebble_app_connection(), saved_at);
+  if (!home_cache_load(&s_home_stops, &s_data_at)) {
+    s_data_at = 0;
+  }
+  show_waiting(connection_service_peek_pebble_app_connection());
 
   s_home = arrivals_window_push(&s_home_stops, open_more, refresh_home);
   comms_init(&s_home_stops, on_home_changed);

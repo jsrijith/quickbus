@@ -8,7 +8,6 @@ var parseArrivals = require('./parse').parseArrivals;
 
 // Lines for the whole screen (the watch keeps 47 characters).
 var NOTES = {
-  LOADING: 'Loading...',
   NO_KEY: 'Add your LTA key in the phone settings',
   NO_SLOTS: 'Choose your stops in the phone settings',
 };
@@ -34,8 +33,9 @@ function rowsWithoutTimes(slot) {
 
 // settings: from settings.load(). getBusArrival(key, code, callback): lta.js.
 // send(message): queue a message for the watch.
-// options.placeholders: first send every slot as "Loading..." (on launch,
-// when the watch has nothing to show yet).
+// options.placeholders: first send every slot with its chosen buses and no
+// times (on launch), so the watch has the slots before LTA answers. The
+// watch's own status line says it's loading.
 // Returns cancel(): answers that arrive after it are ignored, so an older
 // refresh can't overwrite a newer one.
 function refresh(settings, getBusArrival, send, options) {
@@ -61,7 +61,6 @@ function refresh(settings, getBusArrival, send, options) {
         code: slot.code,
         name: slot.name,
         rows: rowsWithoutTimes(slot),
-        note: NOTES.LOADING,
       }));
     });
   }

@@ -55,11 +55,11 @@ test('no slots: tells the watch to choose stops', () => {
   assert.deepStrictEqual(sent, [{ Cmd: CMD.SLOTS, SlotCount: 0, Note: home.NOTES.NO_SLOTS }]);
 });
 
-test('first sends every slot as loading, with its chosen buses, then asks LTA for all at once', () => {
+test('first sends every slot as loading, with its chosen buses and no note, then asks LTA for all at once', () => {
   const { lta, sent } = run(SETTINGS, { placeholders: true });
   assert.deepStrictEqual(sent.map((m) => [m.Cmd, m.Slot, m.SlotCount, m.StopName, m.Note]), [
-    [CMD.LOADING, 0, 2, 'Home', home.NOTES.LOADING],
-    [CMD.LOADING, 1, 2, 'Office', home.NOTES.LOADING],
+    [CMD.LOADING, 0, 2, 'Home', ''],
+    [CMD.LOADING, 1, 2, 'Office', ''],
   ]);
   assert.strictEqual(sent[0].Rows[0], 2);  // 15 and 150, no times yet
   assert.deepStrictEqual(lta.requests.map((r) => [r.apiKey, r.stopCode]), [[KEY, '11111'], [KEY, '22222']]);

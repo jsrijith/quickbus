@@ -145,18 +145,43 @@ static void test_group_note(void) {
   CHECK_STR(stop_group_note(&g), "");
 }
 
-// Marking every stop as being updated, keeping their times on screen.
-static void test_note_on_every_stop(void) {
+// Stops being fetched again keep their times on screen; the status line says
+// so, and clears once every stop has its new times.
+static void test_loading(void) {
   StopGroup g;
   stop_group_init(&g);
+  CHECK(!stop_group_any_loading(&g));
   StopArrivals *first = stop_group_add(&g, "00001", "First");
   arrivals_add(first, "10");
-  stop_group_add(&g, "00002", "Second");
+  StopArrivals *second = stop_group_add(&g, "00002", "Second");
+  CHECK(!first->loading);  // a new stop isn't loading
+  CHECK(!stop_group_any_loading(&g));
 
-  stop_group_set_stop_notes(&g, "Updating...");
-  CHECK_STR(stop_group_stop(&g, 0)->note, "Updating...");
-  CHECK_STR(stop_group_stop(&g, 1)->note, "Updating...");
-  CHECK_INT(arrivals_count(stop_group_stop(&g, 0)), 1);  // rows kept
+  stop_group_set_loading(&g, true);
+  CHECK(first->loading && second->loading);
+  CHECK(stop_group_any_loading(&g));
+  CHECK_INT(arrivals_count(first), 1);  // rows kept
+
+  first->loading = false;
+  CHECK(stop_group_any_loading(&g));
+  second->loading = false;
+  CHECK(!stop_group_any_loading(&g));
+}
+
+// The thin line under the time: "Loading...", "Updated 20:41".
+static void test_status_line(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  CHECK_STR(stop_group_status(&g), "");
+  stop_group_set_status(&g, "Updated 20:41");
+  CHECK_STR(stop_group_status(&g), "Updated 20:41");
+  stop_group_set_status(&g, "A status line much too long for the line under the time");
+  CHECK_INT(strlen(stop_group_status(&g)), sizeof g.status - 1);
+  stop_group_set_status(&g, NULL);
+  CHECK_STR(stop_group_status(&g), "");
+  stop_group_set_status(&g, "Loading...");
+  stop_group_init(&g);
+  CHECK_STR(stop_group_status(&g), "");
 }
 
 static void test_same_stop(void) {
@@ -173,7 +198,8 @@ static void test_same_stop(void) {
 int main(void) {
   test_same_stop();
   test_group_note();
-  test_note_on_every_stop();
+  test_loading();
+  test_status_line();
   test_set_fills_a_slot_by_number();
   test_truncate();
   test_starts_empty();
