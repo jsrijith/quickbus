@@ -6,7 +6,7 @@
 
 #define HEADER_HEIGHT 28
 #define ROW_HEIGHT 46
-#define NOTE_ROW_HEIGHT 26
+#define NOTE_PADDING 8  // above and below a note's text
 #define MESSAGE_ROW_HEIGHT 96
 #define MORE_ROW_HEIGHT 52
 #define MORE_GAP 8  // space above the More row
@@ -141,13 +141,27 @@ static void draw_unselectable(GContext *ctx, const Layer *cell, GColor text) {
   graphics_context_set_text_color(ctx, text);
 }
 
-// A stop's problem, such as "LTA didn't answer": small grey text.
+// A stop's problem, such as "Unknown stop code": large black text that wraps
+// onto a second line when it must.
+#define NOTE_FONT FONT_KEY_GOTHIC_24_BOLD
+
+static GRect note_text_box(int width) {
+  return GRect(MARGIN, NOTE_PADDING / 2, width - 2 * MARGIN, 60);
+}
+
+// How tall a note's row is: its wrapped text, plus padding.
+static int16_t note_row_height(const char *note, int width) {
+  const GSize size = graphics_text_layout_get_content_size(
+      note, fonts_get_system_font(NOTE_FONT), note_text_box(width),
+      GTextOverflowModeWordWrap, GTextAlignmentLeft);
+  return (int16_t)(size.h + 2 * NOTE_PADDING);
+}
+
 static void draw_note_row(GContext *ctx, const Layer *cell, const char *note) {
   const GRect bounds = layer_get_bounds(cell);
-  draw_unselectable(ctx, cell, GColorDarkGray);
-  graphics_draw_text(ctx, note, fonts_get_system_font(FONT_KEY_GOTHIC_18),
-                     GRect(MARGIN, 1, bounds.size.w - 2 * MARGIN, 22),
-                     GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+  draw_unselectable(ctx, cell, GColorBlack);
+  graphics_draw_text(ctx, note, fonts_get_system_font(NOTE_FONT), note_text_box(bounds.size.w),
+                     GTextOverflowModeWordWrap, GTextAlignmentLeft, NULL);
 }
 
 // The group's note when there are no stops, such as "No phone connection".
@@ -194,9 +208,13 @@ static int16_t get_header_height(MenuLayer *menu, uint16_t section, void *contex
 static int16_t get_cell_height(MenuLayer *menu, MenuIndex *index, void *context) {
   ArrivalsWindow *w = context;
   switch (section_kind(w, index->section)) {
-    case SECTION_STOP:
-      return bus_at(stop_group_stop(w->stops, index->section), index->row) ? ROW_HEIGHT
-                                                                            : NOTE_ROW_HEIGHT;
+    case SECTION_STOP: {
+      const StopArrivals *stop = stop_group_stop(w->stops, index->section);
+      if (bus_at(stop, index->row) != NULL) {
+        return ROW_HEIGHT;
+      }
+      return note_row_height(stop->note, layer_get_bounds(menu_layer_get_layer(menu)).size.w);
+    }
     case SECTION_MESSAGE: return MESSAGE_ROW_HEIGHT;
     case SECTION_MORE:    return MORE_ROW_HEIGHT;
     default:              return 0;
