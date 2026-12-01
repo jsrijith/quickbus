@@ -4,9 +4,13 @@ line drawing on a transparent background, in the style of the watch's own
 launcher icons.
 
     python3 scripts/menu_icon.py resources/images/menu_icon.png
+    python3 scripts/menu_icon.py docs/images/icon.png 4
+    python3 scripts/menu_icon.py docs/images/icon-dark.png 4 FFFFFF
 
-25 x 25 pixels, the most the SDK allows for a menu icon. Uses only the
-standard library.
+25 x 25 pixels, the most the SDK allows for a menu icon. The optional
+scale enlarges each pixel into a square (the README's copies, which keep
+the pixels sharp), and the optional hex colour replaces black (white, for
+GitHub's dark theme). Uses only the standard library.
 """
 
 import struct
@@ -55,19 +59,34 @@ def draw():
     return p
 
 
+def recolour(pixels, ink):
+    colour = tuple(bytes.fromhex(ink)) + (255,)
+    return [[colour if px == INK else px for px in row] for row in pixels]
+
+
+def enlarge(pixels, scale):
+    return [[px for px in row for _ in range(scale)] for row in pixels for _ in range(scale)]
+
+
 def write_png(path, pixels):
+    size = len(pixels)
     raw = b"".join(b"\x00" + b"".join(bytes(px) for px in row) for row in pixels)
 
     def chunk(kind, body):
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
-    header = struct.pack(">IIBBBBB", SIZE, SIZE, 8, 6, 0, 0, 0)  # 8-bit RGBA
+    header = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)  # 8-bit RGBA
     with open(path, "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) +
                 chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if not 2 <= len(sys.argv) <= 4:
         sys.exit(__doc__)
-    write_png(sys.argv[1], draw())
+    icon = draw()
+    if len(sys.argv) > 3:
+        icon = recolour(icon, sys.argv[3])
+    if len(sys.argv) > 2:
+        icon = enlarge(icon, int(sys.argv[2]))
+    write_png(sys.argv[1], icon)
