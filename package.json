@@ -1,23 +1,19 @@
 {
   "name": "quickbus",
-  "author": "MakeAwesomeHappen",
-  "version": "1.0.0",
-  "keywords": ["pebble-app"],
+  "author": "srijith",
+  "version": "0.1.0",
+  "keywords": [
+    "pebble-app"
+  ],
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "quickbus",
+    "displayName": "QuickBus",
     "uuid": "0220d9ac-deb8-430a-8f7a-1f62fbacc1c8",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
-      "aplite",
-      "basalt",
-      "chalk",
-      "diorite",
-      "emery",
-      "flint",
-      "gabbro"
+      "emery"
     ],
     "watchapp": {
       "watchface": false
@@ -27,6 +23,16 @@
     ],
     "resources": {
       "media": []
-    }
+    },
+    "usesPermissions": [
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "datamall2.mytransport.sg"
+          ]
+        }
+      }
+    ]
   }
 }
