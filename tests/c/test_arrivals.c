@@ -72,7 +72,20 @@ static void test_init_clears_old_rows(void) {
   CHECK_INT(row->next[0], 0);
 }
 
+static void test_clear_rows_keeps_the_stop(void) {
+  StopArrivals a;
+  arrivals_init(&a, "83139", "Opp Blk 1");
+  arrivals_add(&a, "10");
+  arrivals_add(&a, "14");
+  arrivals_clear_rows(&a);
+  CHECK_INT(arrivals_count(&a), 0);
+  CHECK_STR(a.stop_code, "83139");
+  CHECK_STR(a.stop_name, "Opp Blk 1");
+  CHECK_INT(arrivals_add(&a, "16")->next[0], 0);
+}
+
 int main(void) {
+  test_clear_rows_keeps_the_stop();
   test_init();
   test_add_and_read();
   test_long_strings_are_cut();

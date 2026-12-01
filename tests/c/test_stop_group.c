@@ -72,7 +72,59 @@ static void test_init_empties_it(void) {
   CHECK_INT(stop_group_count(&g), 0);
 }
 
+// The phone sends each slot as its own message, in any order, saying how many
+// slots there are now.
+static void test_set_fills_a_slot_by_number(void) {
+  StopGroup g;
+  stop_group_init(&g);
+
+  StopArrivals *second = stop_group_set(&g, 1, "00002", "Second");
+  CHECK(second != NULL);
+  CHECK_INT(stop_group_count(&g), 2);
+  CHECK_STR(stop_group_stop(&g, 1)->stop_code, "00002");
+  // The slot it skipped over is empty, not left over from before.
+  CHECK_STR(stop_group_stop(&g, 0)->stop_code, "");
+  CHECK_INT(arrivals_count(stop_group_stop(&g, 0)), 0);
+
+  stop_group_set(&g, 0, "00001", "First");
+  CHECK_INT(stop_group_count(&g), 2);
+  CHECK_STR(stop_group_stop(&g, 0)->stop_code, "00001");
+
+  // Setting a slot again replaces it.
+  arrivals_add(second, "70");
+  second = stop_group_set(&g, 1, "00003", "Third");
+  CHECK_STR(second->stop_name, "Third");
+  CHECK_INT(arrivals_count(second), 0);
+
+  CHECK(stop_group_set(&g, MAX_STOPS, "00009", "Too far") == NULL);
+  CHECK(stop_group_set(&g, -1, "00009", "Too far") == NULL);
+  CHECK_INT(stop_group_count(&g), 2);
+}
+
+static void test_truncate(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  stop_group_add(&g, "00001", "First");
+  stop_group_add(&g, "00002", "Second");
+  stop_group_add(&g, "00003", "Third");
+
+  stop_group_truncate(&g, 2);
+  CHECK_INT(stop_group_count(&g), 2);
+  CHECK(stop_group_stop(&g, 2) == NULL);
+
+  // It never grows the group, and refuses nonsense.
+  stop_group_truncate(&g, 4);
+  CHECK_INT(stop_group_count(&g), 2);
+  stop_group_truncate(&g, -1);
+  CHECK_INT(stop_group_count(&g), 2);
+
+  stop_group_truncate(&g, 0);
+  CHECK_INT(stop_group_count(&g), 0);
+}
+
 int main(void) {
+  test_set_fills_a_slot_by_number();
+  test_truncate();
   test_starts_empty();
   test_add_sets_up_the_stop();
   test_keeps_slot_order();

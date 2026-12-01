@@ -19,7 +19,12 @@
       "watchface": false
     },
     "messageKeys": [
-      "dummy"
+      "Cmd",
+      "Slot",
+      "SlotCount",
+      "StopCode",
+      "StopName",
+      "Rows"
     ],
     "resources": {
       "media": []

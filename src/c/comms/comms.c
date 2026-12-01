@@ -1,0 +1,94 @@
+#include "comms/comms.h"
+
+#include <pebble.h>
+
+#include "model/rows_codec.h"
+
+// The Cmd values, as in CMD in src/pkjs/protocol.js.
+#define CMD_STOP 2   // one slot's stop and its buses
+#define CMD_SLOTS 3  // only how many slots there are
+
+// Big enough for the largest message: one stop with 16 buses is about 450
+// bytes. The watch only sends small requests.
+#define INBOX_SIZE 1024
+#define OUTBOX_SIZE 64
+
+static StopGroup *s_home;
+static CommsChangedHandler s_on_change;
+
+// The phone sends JS numbers as 4-byte ints, but read any int size safely.
+static bool tuple_int(const Tuple *t, int32_t *out) {
+  if (t == NULL || (t->type != TUPLE_INT && t->type != TUPLE_UINT)) {
+    return false;
+  }
+  switch (t->length) {
+    case 1: *out = (t->type == TUPLE_INT) ? t->value->int8 : t->value->uint8; return true;
+    case 2: *out = (t->type == TUPLE_INT) ? t->value->int16 : t->value->uint16; return true;
+    case 4: *out = (t->type == TUPLE_INT) ? t->value->int32 : (int32_t)t->value->uint32; return true;
+    default: return false;
+  }
+}
+
+static const char *tuple_text(const Tuple *t) {
+  return (t != NULL && t->type == TUPLE_CSTRING) ? t->value->cstring : NULL;
+}
+
+// One slot: its stop and its buses.
+static void handle_stop(DictionaryIterator *iter) {
+  int32_t slot;
+  const char *code = tuple_text(dict_find(iter, MESSAGE_KEY_StopCode));
+  const char *name = tuple_text(dict_find(iter, MESSAGE_KEY_StopName));
+  const Tuple *rows = dict_find(iter, MESSAGE_KEY_Rows);
+  if (!tuple_int(dict_find(iter, MESSAGE_KEY_Slot), &slot) || code == NULL || name == NULL ||
+      rows == NULL || rows->type != TUPLE_BYTE_ARRAY) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Stop message is missing a field");
+    return;
+  }
+
+  StopArrivals *stop = stop_group_set(s_home, (int)slot, code, name);
+  if (stop == NULL) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Slot %d is out of range", (int)slot);
+    return;
+  }
+  if (!rows_unpack(stop, rows->value->data, rows->length)) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Slot %d: malformed rows (%d bytes)", (int)slot,
+            (int)rows->length);
+  }
+}
+
+static void inbox_received(DictionaryIterator *iter, void *context) {
+  int32_t cmd;
+  if (!tuple_int(dict_find(iter, MESSAGE_KEY_Cmd), &cmd)) {
+    return;
+  }
+  if (cmd == CMD_STOP) {
+    handle_stop(iter);
+  } else if (cmd != CMD_SLOTS) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Unknown command %d", (int)cmd);
+    return;
+  }
+
+  // Every message says how many slots there are now, so slots removed in
+  // the phone's settings disappear.
+  int32_t count;
+  if (tuple_int(dict_find(iter, MESSAGE_KEY_SlotCount), &count)) {
+    stop_group_truncate(s_home, (int)count);
+  }
+  s_on_change();
+}
+
+static void inbox_dropped(AppMessageResult reason, void *context) {
+  APP_LOG(APP_LOG_LEVEL_WARNING, "Message dropped: %d", (int)reason);
+}
+
+void comms_init(StopGroup *home, CommsChangedHandler on_change) {
+  s_home = home;
+  s_on_change = on_change;
+  app_message_register_inbox_received(inbox_received);
+  app_message_register_inbox_dropped(inbox_dropped);
+  app_message_open(INBOX_SIZE, OUTBOX_SIZE);
+}
+
+void comms_deinit(void) {
+  app_message_deregister_callbacks();
+}

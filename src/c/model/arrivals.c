@@ -28,6 +28,11 @@ BusRow *arrivals_add(StopArrivals *a, const char *service) {
   return row;
 }
 
+void arrivals_clear_rows(StopArrivals *a) {
+  memset(a->rows, 0, sizeof a->rows);
+  a->count = 0;
+}
+
 int arrivals_count(const StopArrivals *a) {
   return a->count;
 }

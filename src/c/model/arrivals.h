@@ -52,6 +52,9 @@ void arrivals_init(StopArrivals *a, const char *stop_code, const char *stop_name
 // all MAX_BUS_ROWS are used.
 BusRow *arrivals_add(StopArrivals *a, const char *service);
 
+// Removes every row, keeping the stop's code and name.
+void arrivals_clear_rows(StopArrivals *a);
+
 int arrivals_count(const StopArrivals *a);
 
 // The row at `index`, or NULL when there is none.

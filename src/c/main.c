@@ -10,6 +10,7 @@
 
 #include <pebble.h>
 
+#include "comms/comms.h"
 #include "demo/demo_data.h"
 #include "model/stop_group.h"
 #include "ui/arrivals_window.h"
@@ -19,7 +20,7 @@
 
 // static, so they live for the whole app without taking heap. The windows
 // only read them.
-static StopGroup s_home_stops;  // the favourite slots
+static StopGroup s_home_stops;  // the favourite slots, filled by the phone
 static StopGroup s_one_stop;    // the stop a search, nearby or bookmark opens
 static ArrivalsWindow *s_home;
 
@@ -67,13 +68,20 @@ static void open_more(void) {
 
 // --- App lifecycle --------------------------------------------------------------
 
+static void on_home_changed(void) {
+  arrivals_window_refresh(s_home);
+}
+
 static void prv_init(void) {
-  demo_home_fill(&s_home_stops, time(NULL));
+  // Empty until the phone sends the slots, which it does as soon as it starts.
+  stop_group_init(&s_home_stops);
   s_home = arrivals_window_push(&s_home_stops, open_more);
+  comms_init(&s_home_stops, on_home_changed);
 }
 
 static void prv_deinit(void) {
-  // Every window frees itself when it closes. Nothing else to free yet.
+  comms_deinit();
+  // Every window frees itself when it closes.
 }
 
 int main(void) {

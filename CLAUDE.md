@@ -38,6 +38,9 @@ The watch has no internet. Phone-side PebbleKit JS (`src/pkjs/`) calls LTA DataM
 - C folders: `util/` and `model/` are pure (no `<pebble.h>`, tested on the PC), `ui/` holds windows, `comms/` holds AppMessage, and `main.c` wires them together. Include other files by their path from `src/c/`, such as `"model/arrivals.h"` (`wscript` adds `src/c` to the include path).
 - Windows read data that the caller owns, and are told to redraw with a `*_refresh()` call. A window subscribes to the tick timer in `appear` and unsubscribes in `disappear`.
 - Message keys are defined once, in `package.json` `messageKeys`.
+- **Protocol:** the phone sends one message per stop (`Cmd`, `Slot`, `SlotCount`, `StopCode`, `StopName`, `Rows`), built by `src/pkjs/protocol.js` and read by `src/c/comms/comms.c`. A stop's buses are packed into the `Rows` byte array, whose layout is documented in `tests/fixtures/rows_golden.hex`. The phone packs it (`protocol.js`) and the watch unpacks it (`src/c/model/rows_codec.c`). Both sides are tested against that file, so change the file, both tests and both sides together.
+- **Sending:** every message from the phone goes through `src/pkjs/sender.js`, which sends one at a time and retries refused ones. Never call `Pebble.sendAppMessage` directly.
+- **Phone JS is ES5** (`var`, `function`), because the phone's engine and the SDK's bundler aren't guaranteed to handle newer syntax. Only `index.js` calls `Pebble`, and the other modules are tested in Node.
 
 ## Secrets
 

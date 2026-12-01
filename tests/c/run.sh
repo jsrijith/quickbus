@@ -28,7 +28,8 @@ fi
 
 flags=(-std=c99 -Wall -Wextra -Werror -g -O1
        -fsanitize=address,undefined -fno-sanitize-recover=all
-       -I"$root/src/c" -I"$root/tests/c")
+       -I"$root/src/c" -I"$root/tests/c"
+       -DFIXTURES_DIR="\"$root/tests/fixtures\"")
 
 failed=0
 for test in "${tests[@]}"; do

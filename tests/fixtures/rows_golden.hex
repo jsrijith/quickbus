@@ -1,0 +1,19 @@
+# The bytes of one stop's buses, as the phone sends them to the watch in the
+# Rows message key. Both sides test against this file:
+#   tests/pkjs/protocol.test.js  the phone packs these rows into these bytes
+#   tests/c/test_rows_codec.c    the watch unpacks these bytes into these rows
+#
+# Layout (all numbers little-endian):
+#   1 byte              number of rows, 0..16
+#   then for each row, 23 bytes:
+#     5 bytes           service, such as "960e", padded with zeros
+#     3 x 6 bytes       next buses: 4-byte arrival time (epoch seconds, 0 = none),
+#                       1-byte load, 1-byte type
+#
+# The rows:
+#   "10"    next 1764590430, 1764590880, none   load 1, 2, 0   type 1, 2, 0
+#   "960e"  no buses
+
+02
+3130000000 5e832d69 01 01 20852d69 02 02 00000000 00 00
+3936306500 00000000 00 00 00000000 00 00 00000000 00 00

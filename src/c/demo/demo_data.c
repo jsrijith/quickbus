@@ -32,24 +32,6 @@ static void add_buses(StopArrivals *stop, const DemoBus *buses, size_t count, ti
   }
 }
 
-// Your example: stop 1 has buses 10, 20, 30 and 40, but only 10 and 20 are
-// chosen; stop 2 has 70, 80 and 90, but only 70 is chosen.
-static const DemoBus HOME_STOP_1[] = {
-  {"10", {ARR, MIN(8), MIN(20)}, {S, S, D}},
-  {"20", {MIN(3), MIN(10), MIN(15)}, {D, S, S}},
-};
-static const DemoBus HOME_STOP_2[] = {
-  {"70", {ARR, MIN(2), MIN(10)}, {L, D, S}},
-};
-
-void demo_home_fill(StopGroup *g, time_t now) {
-  stop_group_init(g);
-  add_buses(stop_group_add(g, "00001", "Bus stop name 1"), HOME_STOP_1,
-            sizeof HOME_STOP_1 / sizeof HOME_STOP_1[0], now);
-  add_buses(stop_group_add(g, "00002", "Bus stop name 2"), HOME_STOP_2,
-            sizeof HOME_STOP_2 / sizeof HOME_STOP_2[0], now);
-}
-
 // Every bus at a stop, covering each case a row can show.
 static const DemoBus ALL_BUSES[] = {
   {"10", {ARR, MIN(7), MIN(15)}, {S, S, S}},

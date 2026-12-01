@@ -1,6 +1,6 @@
 // Made-up data for every screen of the mockup, so the look and flow can be
-// approved before any real API calls. Temporary: the phone's data replaces it
-// from M2 on.
+// approved before any real API calls. The home screen's slots now come from
+// the phone; the rest is replaced as each screen gets live data (M7 to M9).
 
 #pragma once
 
@@ -8,9 +8,6 @@
 
 #include "model/stop_group.h"
 #include "ui/stop_list_window.h"
-
-// The home screen's favourite slots: two stops, each with only its chosen buses.
-void demo_home_fill(StopGroup *g, time_t now);
 
 // One stop with all its buses, as Search, Nearby or a bookmark would show it.
 void demo_stop_fill(StopGroup *g, const char *code, const char *name, time_t now);
