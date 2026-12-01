@@ -15,6 +15,10 @@ var CMD = {
   RESULT: 6,   // to the watch: the answer to SEARCH
   NEARBY: 7,   // from the watch: the stops around the phone
   NEARBY_LIST: 8,  // to the watch: those stops (Stops), or why there are none (Note)
+  BOOKMARKS: 9,        // from the watch: the saved stops
+  BOOKMARK_LIST: 10,   // to the watch: those stops, like NEARBY_LIST
+  BOOKMARK_TOGGLE: 11, // from the watch: save or unsave StopCode (StopName)
+  BOOKMARK_STATE: 12,  // to the watch: whether StopCode is now saved (Saved)
 };
 
 var MAX_STOPS = 4;
@@ -86,6 +90,7 @@ function resultMessage(stop) {
     StopName: stop.name || '',
     Rows: packRows(stop.rows),
     Note: stop.note || '',
+    Saved: stop.saved ? 1 : 0,
   };
 }
 

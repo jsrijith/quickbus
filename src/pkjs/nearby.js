@@ -30,7 +30,9 @@ function packStops(found) {
     for (var c = 0; c < 5; c++) {
       bytes.push(c < code.length ? code.charCodeAt(c) & 0xff : 0);
     }
-    var meters = Math.max(0, Math.min(UNKNOWN_DISTANCE - 1, Math.round(found[i].meters)));
+    var meters = found[i].meters === undefined || found[i].meters === null
+      ? UNKNOWN_DISTANCE
+      : Math.max(0, Math.min(UNKNOWN_DISTANCE - 1, Math.round(found[i].meters)));
     bytes.push(meters & 0xff, (meters >> 8) & 0xff);
     var name = String(found[i].stop.name).slice(0, MAX_NAME);
     bytes.push(name.length);

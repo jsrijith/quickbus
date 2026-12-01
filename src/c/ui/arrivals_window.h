@@ -19,6 +19,8 @@ typedef struct {
   void (*more)(void);
   // Select on a bus: fetch again. Notes and messages can't be picked. May be NULL.
   void (*refresh)(void);
+  // Holding Select anywhere on the screen. May be NULL.
+  void (*hold)(void);
   // The window came on screen (true) or left it (false), such as when
   // another window opened on top. May be NULL.
   void (*shown)(const StopGroup *stops, bool shown);

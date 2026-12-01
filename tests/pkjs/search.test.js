@@ -85,7 +85,7 @@ function runWithIndex(code, index) {
   const requests = [];
   const sent = [];
   search.searchStop({ apiKey: KEY, slots: [] }, code,
-    (key, stopCode, callback) => requests.push(callback), (m) => sent.push(m), index);
+    (key, stopCode, callback) => requests.push(callback), (m) => sent.push(m), { index });
   return { requests, sent };
 }
 
@@ -109,4 +109,15 @@ test('a known stop with no buses still says so, and without a stop list nothing 
   r = runWithIndex('99999', { count: 0, find: () => null });
   r.requests[0](null, fixture('no_services'));
   assert.strictEqual(r.sent[0].Note, search.NOTES.NO_BUSES);
+});
+
+test('a result says whether the stop is bookmarked', () => {
+  const requests = [];
+  const sent = [];
+  search.searchStop({ apiKey: KEY, slots: [] }, '83139',
+    (key, stopCode, callback) => requests.push(callback), (m) => sent.push(m),
+    { index: INDEX, isSaved: (code) => code === '83139' });
+  requests[0](null, fixture('busy_stop'));
+  assert.strictEqual(sent[0].Saved, 1);
+  assert.strictEqual(sent[0].StopName, 'Opp Blk 1');
 });

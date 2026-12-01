@@ -144,7 +144,20 @@ static void test_set_name(void) {
   CHECK_INT(strlen(a.stop_name), sizeof a.stop_name - 1);
 }
 
+static void test_bookmarked(void) {
+  StopArrivals a;
+  arrivals_init(&a, "83139", "Opp Blk 1");
+  CHECK(!a.bookmarked);  // a new stop isn't
+  a.bookmarked = true;
+  arrivals_add(&a, "10");
+  arrivals_clear_rows(&a);
+  CHECK(a.bookmarked);  // new times don't change it
+  arrivals_init(&a, "83149", "Blk 2");
+  CHECK(!a.bookmarked);
+}
+
 int main(void) {
+  test_bookmarked();
   test_set_name();
   test_upcoming_skips_gone_buses();
   test_note();

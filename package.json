@@ -28,7 +28,8 @@
       "StopName",
       "Rows",
       "Note",
-      "Stops"
+      "Stops",
+      "Saved"
     ],
     "resources": {
       "media": []

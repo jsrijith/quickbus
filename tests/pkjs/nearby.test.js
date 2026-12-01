@@ -105,3 +105,8 @@ test('a failed download says so', () => {
 test('every note fits the watch (47 characters)', () => {
   for (const note of Object.values(nearby.NOTES)) assert.ok(note.length <= 47, note);
 });
+
+test('a stop without a distance is sent as unknown (65535)', () => {
+  const bytes = nearby.packStops([{ stop: { code: '83139', name: 'A' } }]);
+  assert.deepStrictEqual(bytes.slice(6, 8), [0xff, 0xff]);
+});

@@ -13,6 +13,10 @@
 #define CMD_RESULT 6   // the answer to CMD_SEARCH, for the stop screen
 #define CMD_NEARBY 7   // to the phone: the stops around it
 #define CMD_NEARBY_LIST 8  // those stops, or a note saying why there are none
+#define CMD_BOOKMARKS 9        // to the phone: the saved stops
+#define CMD_BOOKMARK_LIST 10   // those stops, like CMD_NEARBY_LIST
+#define CMD_BOOKMARK_TOGGLE 11 // to the phone: save or unsave a stop
+#define CMD_BOOKMARK_STATE 12  // whether that stop is now saved
 
 // Big enough for the largest message: one stop with 16 buses is about 450
 // bytes. The watch only sends small requests.
@@ -98,20 +102,35 @@ static void handle_result(DictionaryIterator *iter) {
     APP_LOG(APP_LOG_LEVEL_WARNING, "Result: malformed rows (%d bytes)", (int)rows->length);
   }
   arrivals_set_note(stop, tuple_text(dict_find(iter, MESSAGE_KEY_Note)));
+  int32_t saved;
+  stop->bookmarked = tuple_int(dict_find(iter, MESSAGE_KEY_Saved), &saved) && saved;
   stop->loading = false;
   s_config.stops_changed(s_searched, true);
 }
 
-// The Nearby list, or a note saying why it's empty.
-static void handle_nearby_list(DictionaryIterator *iter) {
-  const Tuple *stops = dict_find(iter, MESSAGE_KEY_Stops);
-  if (stops == NULL || stops->type != TUPLE_BYTE_ARRAY) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "Nearby message is missing its stops");
+// Whether the stop just held is now saved. Only for the stop on the stop
+// screen: an answer for one already left is dropped.
+static void handle_bookmark_state(DictionaryIterator *iter) {
+  const char *code = tuple_text(dict_find(iter, MESSAGE_KEY_StopCode));
+  int32_t saved;
+  if (code == NULL || !tuple_int(dict_find(iter, MESSAGE_KEY_Saved), &saved) ||
+      !stop_group_same_stop(s_searched, 0, code)) {
     return;
   }
-  StopList *list = s_config.nearby;
+  s_searched->stops[0].bookmarked = saved;
+  const char *note = tuple_text(dict_find(iter, MESSAGE_KEY_Note));
+  s_config.bookmark_changed(saved, note ? note : "");
+}
+
+// The Nearby or Bookmarks list, or a note saying why it's empty.
+static void handle_list(DictionaryIterator *iter, StopList *list) {
+  const Tuple *stops = dict_find(iter, MESSAGE_KEY_Stops);
+  if (stops == NULL || stops->type != TUPLE_BYTE_ARRAY) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "List message is missing its stops");
+    return;
+  }
   if (!stop_list_unpack(list, stops->value->data, stops->length)) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "Nearby: malformed stops (%d bytes)", (int)stops->length);
+    APP_LOG(APP_LOG_LEVEL_WARNING, "List: malformed stops (%d bytes)", (int)stops->length);
   }
   stop_list_set_note(list, tuple_text(dict_find(iter, MESSAGE_KEY_Note)));
   s_config.list_changed(list);
@@ -126,8 +145,12 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     handle_result(iter);
     return;
   }
-  if (cmd == CMD_NEARBY_LIST) {
-    handle_nearby_list(iter);
+  if (cmd == CMD_NEARBY_LIST || cmd == CMD_BOOKMARK_LIST) {
+    handle_list(iter, cmd == CMD_NEARBY_LIST ? s_config.nearby : s_config.bookmarks);
+    return;
+  }
+  if (cmd == CMD_BOOKMARK_STATE) {
+    handle_bookmark_state(iter);
     return;
   }
   if (cmd == CMD_STOP || cmd == CMD_LOADING) {
@@ -186,6 +209,26 @@ bool comms_request_nearby(void) {
     return false;
   }
   dict_write_int32(out, MESSAGE_KEY_Cmd, CMD_NEARBY);
+  return app_message_outbox_send() == APP_MSG_OK;
+}
+
+bool comms_request_bookmarks(void) {
+  DictionaryIterator *out;
+  if (app_message_outbox_begin(&out) != APP_MSG_OK) {
+    return false;
+  }
+  dict_write_int32(out, MESSAGE_KEY_Cmd, CMD_BOOKMARKS);
+  return app_message_outbox_send() == APP_MSG_OK;
+}
+
+bool comms_toggle_bookmark(const char *stop_code, const char *stop_name) {
+  DictionaryIterator *out;
+  if (app_message_outbox_begin(&out) != APP_MSG_OK) {
+    return false;
+  }
+  dict_write_int32(out, MESSAGE_KEY_Cmd, CMD_BOOKMARK_TOGGLE);
+  dict_write_cstring(out, MESSAGE_KEY_StopCode, stop_code);
+  dict_write_cstring(out, MESSAGE_KEY_StopName, stop_name);
   return app_message_outbox_send() == APP_MSG_OK;
 }
 

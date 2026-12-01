@@ -11,7 +11,6 @@
 #include <pebble.h>
 
 #include "comms/comms.h"
-#include "demo/demo_data.h"
 #include "model/stop_group.h"
 #include "model/stop_list.h"
 #include "storage/home_cache.h"
@@ -31,12 +30,9 @@ static StopGroup s_one_stop;    // the stop a search, nearby or bookmark opens
 static ArrivalsWindow *s_home;
 static ArrivalsWindow *s_stop_window;  // while the stop screen is open
 static StopList s_nearby;              // the stops around the phone
-static StopList s_bookmarks;           // made up until M9
-static StopListWindow *s_nearby_window;  // while the Nearby list is open
-
-// The stop screen shows a searched or nearby stop, with live times; false
-// while it shows made-up data (Bookmarks, until M9).
-static bool s_one_stop_live;
+static StopList s_bookmarks;           // the saved stops, from the phone
+static StopListWindow *s_nearby_window;     // while the Nearby list is open
+static StopListWindow *s_bookmarks_window;  // while the Bookmarks list is open
 
 // The arrivals screen on show, or NULL in a menu: the one auto-refresh fetches.
 static const StopGroup *s_visible;
@@ -93,10 +89,18 @@ static void fetch_searched_stop(bool first) {
 
 // Select on the stop screen.
 static void refresh_stop_screen(void) {
-  if (s_one_stop_live) {
-    fetch_searched_stop(false);
+  fetch_searched_stop(false);
+  arrivals_window_refresh(s_stop_window);
+  schedule_auto_refresh();
+}
+
+// Holding Select on the stop screen: save it, or remove it if saved. The
+// phone answers with the new state (on_bookmark_changed).
+static void toggle_bookmark(void) {
+  const StopArrivals *stop = &s_one_stop.stops[0];
+  if (!comms_toggle_bookmark(stop->stop_code, stop->stop_name)) {
+    stop_group_set_status(&s_one_stop, "Couldn't reach the phone");
     arrivals_window_refresh(s_stop_window);
-    schedule_auto_refresh();
   }
 }
 
@@ -114,25 +118,14 @@ static void on_arrivals_shown(const StopGroup *stops, bool shown) {
 static void open_stop_screen(void) {
   s_stop_window = arrivals_window_push(&s_one_stop, (ArrivalsHandlers){
     .refresh = refresh_stop_screen,
+    .hold = toggle_bookmark,
     .shown = on_arrivals_shown,
   });
-}
-
-// A bookmark: still made-up data (M9).
-static void open_demo_stop(const char *code, const char *name) {
-  s_one_stop_live = false;
-  demo_stop_fill(&s_one_stop, code, name, time(NULL));
-  open_stop_screen();
-}
-
-static void on_bookmark_picked(const StopListEntry *entry) {
-  open_demo_stop(entry->code, entry->name);
 }
 
 // Every bus at `code`, live. The phone fills in the name from LTA's stop
 // list when `name` isn't known yet; the code shows on the right meanwhile.
 static void open_live_stop(const char *code, const char *name) {
-  s_one_stop_live = true;
   stop_group_init(&s_one_stop);
   stop_group_add(&s_one_stop, code, name);
   fetch_searched_stop(true);
@@ -152,6 +145,10 @@ static void on_nearby_closed(void) {
   s_nearby_window = NULL;
 }
 
+static void on_bookmarks_closed(void) {
+  s_bookmarks_window = NULL;
+}
+
 // --- The More menu ------------------------------------------------------------
 
 // The list says what it's doing until the phone answers.
@@ -166,9 +163,11 @@ static void open_nearby(void) {
 }
 
 static void open_bookmarks(void) {
-  demo_bookmarks_fill(&s_bookmarks);
-  stop_list_window_push("Bookmarks", &s_bookmarks, (StopListHandlers){
-    .select = on_bookmark_picked,
+  stop_list_init(&s_bookmarks);
+  stop_list_set_note(&s_bookmarks, comms_request_bookmarks() ? "Loading..." : "No phone connection");
+  s_bookmarks_window = stop_list_window_push("Bookmarks", &s_bookmarks, (StopListHandlers){
+    .select = on_nearby_picked,  // a stop from either list opens the same way
+    .closed = on_bookmarks_closed,
   });
 }
 
@@ -230,7 +229,19 @@ static void on_phone_connection(bool connected) {
 // --- Messages from the phone ------------------------------------------------------
 
 static void on_list_changed(StopList *list) {
-  stop_list_window_refresh(s_nearby_window);
+  stop_list_window_refresh(list == &s_nearby ? s_nearby_window : s_bookmarks_window);
+}
+
+// The phone saved or removed the stop on the stop screen: a short buzz, and
+// the status line says which (until the next update).
+static void on_bookmark_changed(bool saved, const char *note) {
+  vibes_short_pulse();
+  stop_group_set_status(&s_one_stop, note[0] ? note : saved ? "Bookmarked" : "Bookmark removed");
+  arrivals_window_refresh(s_stop_window);
+  // The Bookmarks list underneath, if open, catches up.
+  if (s_bookmarks_window != NULL) {
+    comms_request_bookmarks();
+  }
 }
 
 static void on_data_changed(StopGroup *group, bool live) {
@@ -283,7 +294,7 @@ static void auto_refresh(void *context) {
   if (connection_service_peek_pebble_app_connection()) {
     if (s_visible == &s_home_stops) {
       comms_request_refresh();
-    } else if (s_visible == &s_one_stop && s_one_stop_live) {
+    } else if (s_visible == &s_one_stop) {
       comms_request_search(s_one_stop.stops[0].stop_code);
     }
   }
@@ -310,8 +321,10 @@ static void prv_init(void) {
     .home = &s_home_stops,
     .searched = &s_one_stop,
     .nearby = &s_nearby,
+    .bookmarks = &s_bookmarks,
     .stops_changed = on_data_changed,
     .list_changed = on_list_changed,
+    .bookmark_changed = on_bookmark_changed,
   });
   connection_service_subscribe((ConnectionHandlers){
     .pebble_app_connection_handler = on_phone_connection,

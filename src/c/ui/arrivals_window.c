@@ -14,6 +14,8 @@
 #define MARGIN 6
 #define LOAD_BAR_HEIGHT 4
 #define STATUS_LINE_HEIGHT 18
+#define RIBBON_W 9
+#define HOLD_MS 500  // how long a press of Select counts as holding it
 
 struct ArrivalsWindow {
   Window *window;
@@ -89,7 +91,22 @@ static void draw_stop_header(GContext *ctx, const Layer *cell, const StopArrival
   graphics_draw_text(ctx, stop->stop_code, font, code_box, GTextOverflowModeFill,
                      GTextAlignmentRight, NULL);
 
-  const GRect name_box = GRect(MARGIN, 2, code_box.origin.x - 2 * MARGIN, 22);
+  // A saved stop has a bookmark ribbon just left of its code.
+  int name_right = code_box.origin.x - MARGIN;
+  if (stop->bookmarked) {
+    const int x = code_box.origin.x - RIBBON_W - 4;
+    const GPoint ribbon[5] = {
+      {x, 6}, {x + RIBBON_W, 6}, {x + RIBBON_W, 20}, {x + RIBBON_W / 2, 15}, {x, 20},
+    };
+    GPathInfo info = {.num_points = 5, .points = (GPoint *)ribbon};
+    GPath *path = gpath_create(&info);
+    graphics_context_set_fill_color(ctx, GColorChromeYellow);
+    gpath_draw_filled(ctx, path);
+    gpath_destroy(path);
+    name_right = x - MARGIN;
+  }
+
+  const GRect name_box = GRect(MARGIN, 2, name_right - MARGIN, 22);
   graphics_draw_text(ctx, stop->stop_name, font, name_box,
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
@@ -332,10 +349,19 @@ static void select_button(ClickRecognizerRef recognizer, void *context) {
   select_click(w->menu, &index, w);
 }
 
+static void hold_select(ClickRecognizerRef recognizer, void *context) {
+  ArrivalsWindow *w = context;
+  w->handlers.hold();
+}
+
 static void click_config(void *context) {
+  ArrivalsWindow *w = context;
   window_single_repeating_click_subscribe(BUTTON_ID_UP, SCROLL_REPEAT_MS, up_click);
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, SCROLL_REPEAT_MS, down_click);
   window_single_click_subscribe(BUTTON_ID_SELECT, select_button);
+  if (w->handlers.hold != NULL) {
+    window_long_click_subscribe(BUTTON_ID_SELECT, HOLD_MS, hold_select, NULL);
+  }
 }
 
 // --- Window lifecycle ---------------------------------------------------------

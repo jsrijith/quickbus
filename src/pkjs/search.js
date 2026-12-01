@@ -16,11 +16,15 @@ var NOTES = {
 };
 
 // settings: from settings.load(). getBusArrival(key, code, callback): lta.js.
-// send(message): queue a message for the watch. index: LTA's stop list
-// (stops.makeIndex), for the stop's name and to spot unknown codes; may be
-// missing. Returns cancel(): an answer that arrives after it is ignored, so an
-// older search can't overwrite a newer.
-function searchStop(settings, code, getBusArrival, send, index) {
+// send(message): queue a message for the watch. options, all optional:
+//   index     LTA's stop list (stops.makeIndex), for the stop's name and to
+//             spot unknown codes
+//   isSaved   isSaved(code): whether the stop is bookmarked
+// Returns cancel(): an answer that arrives after it is ignored, so an older
+// search can't overwrite a newer.
+function searchStop(settings, code, getBusArrival, send, options) {
+  options = options || {};
+  var index = options.index;
   var cancelled = false;
   function cancel() {
     cancelled = true;
@@ -30,6 +34,7 @@ function searchStop(settings, code, getBusArrival, send, index) {
     if (!cancelled) {
       send(protocol.resultMessage({
         code: String(code), name: known ? known.name : '', rows: rows, note: note,
+        saved: options.isSaved ? options.isSaved(String(code)) : false,
       }));
     }
   }

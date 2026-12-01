@@ -43,6 +43,7 @@ typedef struct {
   char stop_name[32];  // the name chosen in the phone's settings
   char note[32];       // a problem with this stop, such as "LTA didn't answer"; "" for none
   bool loading;        // being fetched again; its rows stay on screen meanwhile
+  bool bookmarked;     // saved in Bookmarks (the stop screen shows a ribbon)
   BusRow rows[MAX_BUS_ROWS];
   int count;
 } StopArrivals;

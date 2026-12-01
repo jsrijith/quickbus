@@ -11,6 +11,7 @@ var createSender = require('./sender').createSender;
 var settings = require('./settings');
 var stops = require('./stops');
 var nearby = require('./nearby');
+var bookmarks = require('./bookmarks');
 
 // Clay builds the settings page. autoHandleEvents is off so that Clay never
 // sends the form to the watch: the LTA key must stay on the phone.
@@ -103,8 +104,18 @@ function searchStop(code) {
     code,
     lta.getBusArrival,
     function (message) { sender.enqueue([message]); },
-    stopIndex
+    {
+      index: stopIndex,
+      isSaved: function (stopCode) { return bookmarks.isSaved(bookmarks.load(localStorage), stopCode); },
+    }
   );
+}
+
+// Holding Select on a stop: save it, or remove it if saved.
+function toggleBookmark(code, name) {
+  var result = bookmarks.toggle(bookmarks.load(localStorage), code, name);
+  bookmarks.save(localStorage, result.list);
+  sender.enqueue([bookmarks.stateMessage(code, result)]);
 }
 
 // Asks LTA for every slot and sends each to the watch as it arrives. A new
@@ -142,6 +153,10 @@ Pebble.addEventListener('appmessage', function (e) {
     searchStop(payload.StopCode);
   } else if (payload.Cmd === protocol.CMD.NEARBY) {
     findNearby();
+  } else if (payload.Cmd === protocol.CMD.BOOKMARKS) {
+    sender.enqueue([bookmarks.listMessage(bookmarks.load(localStorage))]);
+  } else if (payload.Cmd === protocol.CMD.BOOKMARK_TOGGLE) {
+    toggleBookmark(payload.StopCode, payload.StopName);
   }
 });
 

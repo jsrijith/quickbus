@@ -135,7 +135,9 @@ test('a search result is one stop for the stop screen, not a home slot', () => {
     StopName: '',
     Rows: [0],
     Note: 'No buses now. Check the code?',
+    Saved: 0,
   });
+  assert.strictEqual(protocol.resultMessage({ ...stop, saved: true }).Saved, 1);
   assert.strictEqual(protocol.CMD.SEARCH, 5);
   assert.strictEqual(protocol.CMD.RESULT, 6);
 });
