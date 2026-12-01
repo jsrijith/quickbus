@@ -1,0 +1,84 @@
+// A stop group: the stops one arrivals screen shows. The home screen's
+// favourite slots, or the single stop a search opens.
+
+#include "model/stop_group.h"
+#include "test.h"
+
+static void test_starts_empty(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  CHECK_INT(stop_group_count(&g), 0);
+  CHECK(stop_group_stop(&g, 0) == NULL);
+}
+
+static void test_add_sets_up_the_stop(void) {
+  StopGroup g;
+  stop_group_init(&g);
+
+  StopArrivals *stop = stop_group_add(&g, "00001", "Bus stop name 1");
+  CHECK(stop != NULL);
+  CHECK_STR(stop->stop_code, "00001");
+  CHECK_STR(stop->stop_name, "Bus stop name 1");
+  CHECK_INT(arrivals_count(stop), 0);
+  CHECK_INT(stop_group_count(&g), 1);
+  CHECK(stop_group_stop(&g, 0) == stop);
+}
+
+static void test_keeps_slot_order(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  stop_group_add(&g, "00001", "First");
+  stop_group_add(&g, "00002", "Second");
+  CHECK_STR(stop_group_stop(&g, 0)->stop_code, "00001");
+  CHECK_STR(stop_group_stop(&g, 1)->stop_code, "00002");
+}
+
+static void test_stops_have_their_own_rows(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  StopArrivals *first = stop_group_add(&g, "00001", "First");
+  StopArrivals *second = stop_group_add(&g, "00002", "Second");
+  arrivals_add(first, "10");
+  arrivals_add(first, "20");
+  arrivals_add(second, "70");
+  CHECK_INT(arrivals_count(first), 2);
+  CHECK_INT(arrivals_count(second), 1);
+  CHECK_STR(arrivals_row(second, 0)->service, "70");
+}
+
+static void test_holds_at_most_max_stops(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  for (int i = 0; i < MAX_STOPS; i++) {
+    CHECK(stop_group_add(&g, "00001", "Stop") != NULL);
+  }
+  CHECK(stop_group_add(&g, "00005", "One too many") == NULL);
+  CHECK_INT(stop_group_count(&g), MAX_STOPS);
+}
+
+static void test_out_of_range_is_null(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  stop_group_add(&g, "00001", "Stop");
+  CHECK(stop_group_stop(&g, -1) == NULL);
+  CHECK(stop_group_stop(&g, 1) == NULL);
+}
+
+static void test_init_empties_it(void) {
+  StopGroup g;
+  stop_group_init(&g);
+  stop_group_add(&g, "00001", "Stop");
+  stop_group_init(&g);
+  CHECK_INT(stop_group_count(&g), 0);
+}
+
+int main(void) {
+  test_starts_empty();
+  test_add_sets_up_the_stop();
+  test_keeps_slot_order();
+  test_stops_have_their_own_rows();
+  test_holds_at_most_max_stops();
+  test_out_of_range_is_null();
+  test_init_empties_it();
+  return test_report();
+}
