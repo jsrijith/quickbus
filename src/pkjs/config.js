@@ -1,62 +1,58 @@
 // The settings page, which Clay (pebble-clay) builds and the Pebble phone app
 // shows. Each field's messageKey is the name settings.js reads it by. Clay
 // never sends these to the watch (autoHandleEvents is off in index.js).
+//
+// Kept compact so all 4 slots fit without much scrolling: each slot is a card
+// of two rows (its name; then its stop and buses side by side), laid out by
+// config_style.js. Placeholders carry the hints instead of descriptions.
 
 function slotSection(n) {
   return {
     type: 'section',
     items: [
-      { type: 'heading', defaultValue: 'Slot ' + n },
       {
         type: 'input',
         messageKey: 'Slot' + n + 'Name',
-        label: 'Name',
+        group: 'slot-name',  // config_style.js finds each slot's card by this
+        label: 'Slot ' + n,
         defaultValue: '',
-        attributes: { placeholder: n === 1 ? 'e.g. Home' : 'e.g. Office' },
+        attributes: { placeholder: n === 1 ? 'Name, e.g. Home' : 'Name' },
       },
       {
         type: 'input',
         messageKey: 'Slot' + n + 'Code',
-        label: 'Bus stop code',
-        description: 'The 5 digits on the bus stop sign. Leave empty to not use this slot.',
+        label: 'Stop',
         defaultValue: '',
-        attributes: { placeholder: 'e.g. 83139', type: 'tel' },
+        attributes: { placeholder: '5 digits', type: 'tel', maxlength: 6 },
       },
       {
         type: 'input',
         messageKey: 'Slot' + n + 'Buses',
         label: 'Buses',
-        description: 'Only these buses are shown, in this order. Leave empty for every bus at the stop.',
         defaultValue: '',
-        attributes: { placeholder: 'e.g. 10, 20' },
+        attributes: { placeholder: n === 1 ? '10, 20 (empty = all)' : 'empty = all' },
       },
     ],
   };
 }
 
 module.exports = [
-  { type: 'heading', defaultValue: 'QuickBus' },
-  {
-    type: 'text',
-    defaultValue: 'Choose up to 4 bus stops, and the buses you want at each. They show on the watch in this order.',
-  },
-  {
-    type: 'section',
-    items: [
-      { type: 'heading', defaultValue: 'LTA DataMall' },
-      {
-        type: 'input',
-        messageKey: 'LtaKey',
-        label: 'Account key',
-        description: 'Your key from LTA DataMall. It stays on this phone and is never sent to the watch.',
-        defaultValue: '',
-        attributes: { type: 'password', autocomplete: 'off' },
-      },
-    ],
-  },
+  { type: 'text', defaultValue: 'Up to 4 stops, shown on the watch in this order.' },
   slotSection(1),
   slotSection(2),
   slotSection(3),
   slotSection(4),
+  {
+    type: 'section',
+    items: [
+      {
+        type: 'input',
+        messageKey: 'LtaKey',
+        label: 'LTA key',
+        defaultValue: '',
+        attributes: { type: 'password', autocomplete: 'off', placeholder: 'stays on this phone' },
+      },
+    ],
+  },
   { type: 'submit', defaultValue: 'Save' },
 ];

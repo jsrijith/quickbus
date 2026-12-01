@@ -3,6 +3,7 @@
 
 var Clay = require('pebble-clay');
 var clayConfig = require('./config');
+var clayStyle = require('./config_style');
 var home = require('./home');
 var lta = require('./lta');
 var protocol = require('./protocol');
@@ -15,7 +16,7 @@ var bookmarks = require('./bookmarks');
 
 // Clay builds the settings page. autoHandleEvents is off so that Clay never
 // sends the form to the watch: the LTA key must stay on the phone.
-var clay = new Clay(clayConfig, null, { autoHandleEvents: false });
+var clay = new Clay(clayConfig, clayStyle, { autoHandleEvents: false });
 
 var sender = createSender(
   function (message, onAck, onNack) {
