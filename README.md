@@ -43,11 +43,14 @@ Choose up to four bus stops and the buses you take from each. Open QuickBus and 
 
 ## Installing
 
-1. On your phone, open the project's **[Releases](https://github.com/jsrijith/quickbus/releases/latest)** page on GitHub and download the latest `quickbus.pbw`.
-2. Open the downloaded file and choose the **Pebble** app. The app installs QuickBus on your watch.
-3. When asked, allow QuickBus to reach **datamall2.mytransport.sg** (for bus times) and to use your **location** (for Nearby only).
+QuickBus is on the **[Pebble appstore](https://apps.repebble.com/8605ab8b8d8043e6ace54155)**. Open that link on your phone and install it with the Pebble app. When asked, allow QuickBus to reach **datamall2.mytransport.sg** (for bus times) and to use your **location** (for Nearby only).
 
-> If no release is listed yet, build the app yourself as described in [For developers](#for-developers).
+To install a release by hand instead:
+
+1. On your phone, open the project's **[Releases](https://github.com/jsrijith/quickbus/releases/latest)** page on GitHub and download the latest `quickbus.pbw`.
+2. Open the downloaded file and choose the **Pebble** app. The app installs QuickBus on your watch, and asks for the same permissions.
+
+> To try changes that aren't released yet, build the app yourself as described in [For developers](#for-developers).
 
 **Tip:** for true one-click access, set QuickBus as a **Quick Launch** app in your watch's settings. A long press on Up or Down from the watch face then opens it directly.
 

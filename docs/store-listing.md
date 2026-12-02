@@ -4,6 +4,9 @@ The text and images for QuickBus's page on the Pebble appstore
 (developer.repebble.com/dashboard). The text is kept here so each new release's
 listing starts from the same words. Copy each field as plain text.
 
+Store page: https://apps.repebble.com/8605ab8b8d8043e6ace54155 (published 2026-12-02, v0.1.0).
+For a new release, open the app in the dashboard and choose **New Release** with the release's `.pbw`.
+
 Make the images with `python3 scripts/store_assets.py`, which writes them to
 `dist/store/` (not in git):
 
