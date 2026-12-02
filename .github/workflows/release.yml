@@ -39,7 +39,7 @@ jobs:
       # A tag push has no inputs, so it publishes; a run by hand publishes only when asked to.
       PUBLISH: ${{ github.ref_type == 'tag' && inputs.dry_run != true }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # all history, for the commits since the last release
 
@@ -62,7 +62,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
