@@ -13,6 +13,7 @@ var settings = require('./settings');
 var stops = require('./stops');
 var nearby = require('./nearby');
 var bookmarks = require('./bookmarks');
+var emuConfig = require('./emu_config');
 
 // Clay builds the settings page. autoHandleEvents is off so that Clay never
 // sends the form to the watch: the LTA key must stay on the phone.
@@ -163,7 +164,13 @@ Pebble.addEventListener('appmessage', function (e) {
 
 // The gear icon next to QuickBus in the Pebble app.
 Pebble.addEventListener('showConfiguration', function () {
-  Pebble.openURL(clay.generateUrl());
+  var url = clay.generateUrl();
+  // In the emulator (pebble emu-app-config), open the page directly: see
+  // emu_config.js.
+  if (Pebble.platform === 'pypkjs') {
+    url = emuConfig.directUrl(url);
+  }
+  Pebble.openURL(url);
 });
 
 // The settings page closed. No response means it was closed without saving.
