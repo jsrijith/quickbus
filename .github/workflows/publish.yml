@@ -1,0 +1,100 @@
+# Publish: uploads a published GitHub release's quickbus.pbw to the Pebble appstore.
+#
+# Run it by hand from the Actions tab ("Run workflow", on main) after publishing the release on
+# GitHub, or with: gh workflow run publish.yml -f tag=v0.2.0
+#
+# It builds nothing: it uploads the exact file attached to the GitHub release, which
+# release.yml built from the tag, after checking it against the SHA-256 in the release notes.
+#
+# No store credentials are stored anywhere. The appstore trusts this workflow file on main in
+# jsrijith/quickbus ("Publish from GitHub Actions" in the developer portal): GitHub gives the run
+# a short-lived token that proves where it came from, and the store accepts uploads only from
+# runs of this file on main. So never rename this file or run it from another branch.
+name: Publish to the appstore
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish, such as v0.2.0"
+        type: string
+        required: true
+      go_live:
+        description: "Make the new version live in the store at once (unticked: a draft in the dashboard)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Two uploads of the same version would race.
+concurrency:
+  group: publish-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  APP_ID: 8605ab8b8d8043e6ace54155  # the store page: apps.repebble.com/8605ab8b8d8043e6ace54155
+  STORE_API: https://appstore-api.repebble.com
+
+jobs:
+  publish:
+    # The store accepts only runs on main; say so clearly rather than fail at the upload.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write  # for the store token. Nothing is checked out, installed or built in this job.
+    env:
+      TAG: ${{ inputs.tag }}
+      GO_LIVE: ${{ inputs.go_live }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the tag
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$TAG' isn't a release tag such as v0.2.0."
+            exit 1
+          fi
+
+      - name: Check the GitHub release is published
+        run: |
+          draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          if [ "$draft" != false ]; then
+            echo "::error::$TAG's GitHub release is still a draft. Publish it on GitHub first."
+            exit 1
+          fi
+
+      - name: Download quickbus.pbw and check it
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern quickbus.pbw
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          expected="$(grep -oE 'SHA-256:\*\* `[0-9a-f]{64}`' notes.md | grep -oE '[0-9a-f]{64}' || true)"
+          actual="$(sha256sum quickbus.pbw | cut -d' ' -f1)"
+          if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+            echo "::error::quickbus.pbw's SHA-256 ($actual) doesn't match the release notes (${expected:-none found})."
+            exit 1
+          fi
+          label="$(python3 -I -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("appinfo.json"))["versionLabel"])' quickbus.pbw)"
+          if [ "v$label" != "$TAG" ]; then
+            echo "::error::quickbus.pbw is version $label, not $TAG."
+            exit 1
+          fi
+          echo "quickbus.pbw $label, SHA-256 $actual" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to the appstore
+        run: |
+          token="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$STORE_API" | jq -r .value)"
+          echo "::add-mask::$token"
+          curl -sS --fail-with-body -H "Authorization: Bearer $token" \
+            --form-string "version=${TAG#v}" \
+            -F "pbwFile=@quickbus.pbw" \
+            --form-string "isPublished=$GO_LIVE" \
+            "$STORE_API/api/dashboard/apps/$APP_ID/releases"
+          echo
+          if [ "$GO_LIVE" = true ]; then
+            echo "${TAG#v} uploaded and live in the appstore." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "${TAG#v} uploaded as a draft. Publish it from the developer dashboard." >> "$GITHUB_STEP_SUMMARY"
+          fi
