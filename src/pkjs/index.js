@@ -1,7 +1,7 @@
 // QuickBus: the phone side. This file only connects Pebble's events to the
 // other modules, which are free of Pebble calls and tested in Node.
 
-var Clay = require('pebble-clay');
+var Clay = require('@rebble/clay');
 var clayConfig = require('./config');
 var clayStyle = require('./config_style');
 var home = require('./home');

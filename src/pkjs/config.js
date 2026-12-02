@@ -1,4 +1,4 @@
-// The settings page, which Clay (pebble-clay) builds and the Pebble phone app
+// The settings page, which Clay (@rebble/clay) builds and the Pebble phone app
 // shows. Each field's messageKey is the name settings.js reads it by. Clay
 // never sends these to the watch (autoHandleEvents is off in index.js).
 //

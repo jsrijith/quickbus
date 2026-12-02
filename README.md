@@ -246,7 +246,7 @@ QuickBus is released under the **[MIT Licence](LICENSE)**. Copyright (c) 2026 js
 
 ### Third-party software
 
-QuickBus's settings page is built with **[pebble-clay](https://github.com/pebble/clay)**, which is bundled into the app:
+QuickBus's settings page is built with **[Clay](https://github.com/pebble-dev/clay)** (`@rebble/clay`, the Rebble community's maintained fork of Pebble's `pebble-clay`), which is bundled into the app:
 
 > The MIT License (MIT). Copyright (c) 2016 Pebble Technology.
 
