@@ -2,6 +2,7 @@
 
 #include <pebble.h>
 
+#include "ui/screen.h"
 #include "util/time_fmt.h"
 
 #define HEADER_HEIGHT 22
@@ -10,7 +11,6 @@
 #define MESSAGE_ROW_HEIGHT 96
 #define MORE_ROW_HEIGHT 52
 #define MORE_GAP 8  // space above the More row
-#define SERVICE_WIDTH 70
 #define MARGIN 6
 #define LOAD_BAR_HEIGHT 3
 #define STATUS_LINE_HEIGHT 18
@@ -24,6 +24,7 @@ struct ArrivalsWindow {
   MenuLayer *menu;
   const StopGroup *stops;
   ArrivalsHandlers handlers;
+  LayoutScreen screen;
 };
 
 // The tick timer is one per app, so it serves whichever arrivals window is on
@@ -115,19 +116,21 @@ static void draw_stop_header(GContext *ctx, const Layer *cell, const StopArrival
 // size so a row stays short; a coloured bar under each time shows how full
 // that bus is.
 // Buses that have gone are skipped, so the later ones move left.
-static void draw_bus_row(GContext *ctx, const Layer *cell, const BusRow *row) {
+static void draw_bus_row(GContext *ctx, const Layer *cell, LayoutScreen screen,
+                         const BusRow *row) {
   const GRect bounds = layer_get_bounds(cell);
+  const BusRowLayout layout = layout_bus_row(screen, bounds.size.w);
   const time_t now = time(NULL);
   int upcoming[ARRIVALS_PER_BUS];
   const int count = arrivals_upcoming(row, now, upcoming);
 
   const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
   graphics_draw_text(ctx, row->service, font,
-                     GRect(MARGIN, -1, SERVICE_WIDTH, 28), GTextOverflowModeFill,
+                     GRect(layout.service_x, -1, layout.service_w, 28), GTextOverflowModeFill,
                      GTextAlignmentLeft, NULL);
 
-  const int times_x = MARGIN + SERVICE_WIDTH;
-  const int column_w = (bounds.size.w - times_x - MARGIN) / ARRIVALS_PER_BUS;
+  const int times_x = layout.times_x;
+  const int column_w = layout.column_w;
   for (int i = 0; i < ARRIVALS_PER_BUS; i++) {
     const int bus = (i < count) ? upcoming[i] : -1;
     char text[8];
@@ -251,7 +254,7 @@ static void draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *c
       const StopArrivals *stop = stop_group_stop(w->stops, index->section);
       const BusRow *row = bus_at(stop, index->row);
       if (row != NULL) {
-        draw_bus_row(ctx, cell, row);
+        draw_bus_row(ctx, cell, w->screen, row);
       } else {
         draw_note_row(ctx, cell, stop->note);
       }
@@ -369,6 +372,7 @@ static void window_load(Window *window) {
   ArrivalsWindow *w = window_get_user_data(window);
   Layer *root = window_get_root_layer(window);
   const GRect bounds = layer_get_bounds(root);
+  w->screen = screen_of(window);
 
   w->status_bar = status_bar_layer_create();
   status_bar_layer_set_colors(w->status_bar, GColorOxfordBlue, GColorWhite);

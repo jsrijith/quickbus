@@ -2,12 +2,9 @@
 
 #include <pebble.h>
 
+#include "ui/screen.h"
 #include "util/code_entry.h"
 
-#define BOX_W 32
-#define BOX_H 46
-#define BOX_GAP 6
-#define BOX_Y 82
 #define ARROW_SIZE 6
 #define REPEAT_MS 150  // how fast a held Up or Down steps
 
@@ -35,43 +32,47 @@ static void draw_arrow(GContext *ctx, int center_x, int tip_y, int dir) {
 // and a hint about the buttons.
 static void canvas_update(Layer *layer, GContext *ctx) {
   const GRect bounds = layer_get_bounds(layer);
-  const int row_w = CODE_DIGITS * BOX_W + (CODE_DIGITS - 1) * BOX_GAP;
-  const int left = (bounds.size.w - row_w) / 2;
+  const CodeEntryLayout c = layout_code_entry(screen_of(s_window), bounds.size.w, bounds.size.h);
+  const GFont title_font =
+      fonts_get_system_font(c.small_fonts ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_24_BOLD);
+  const GFont digit_font =
+      fonts_get_system_font(c.small_fonts ? FONT_KEY_GOTHIC_24_BOLD : FONT_KEY_GOTHIC_28_BOLD);
 
   graphics_context_set_text_color(ctx, GColorBlack);
-  graphics_draw_text(ctx, "Bus stop code", fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
-                     GRect(0, 18, bounds.size.w, 30), GTextOverflowModeFill,
+  graphics_draw_text(ctx, "Bus stop code", title_font,
+                     GRect(0, c.title_y, bounds.size.w, 30), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
 
   for (int i = 0; i < CODE_DIGITS; i++) {
-    const GRect box = GRect(left + i * (BOX_W + BOX_GAP), BOX_Y, BOX_W, BOX_H);
+    const GRect box = GRect(c.left + i * (c.box_w + c.box_gap), c.box_y, c.box_w, c.box_h);
     const bool selected = (i == s_entry.cursor);
 
     if (selected) {
       graphics_context_set_fill_color(ctx, GColorPictonBlue);
       graphics_fill_rect(ctx, box, 4, GCornersAll);
       graphics_context_set_fill_color(ctx, GColorBlack);
-      const int cx = box.origin.x + BOX_W / 2;
+      const int cx = box.origin.x + c.box_w / 2;
       draw_arrow(ctx, cx, box.origin.y - 10, -1);
-      draw_arrow(ctx, cx, box.origin.y + BOX_H + 10, 1);
+      draw_arrow(ctx, cx, box.origin.y + c.box_h + 10, 1);
     } else {
       graphics_context_set_stroke_color(ctx, GColorDarkGray);
       graphics_draw_round_rect(ctx, box, 4);
     }
 
     char digit[2] = {(char)('0' + s_entry.digits[i]), '\0'};
-    graphics_draw_text(ctx, digit, fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD),
-                       GRect(box.origin.x, box.origin.y + 5, BOX_W, 34),
+    graphics_draw_text(ctx, digit, digit_font,
+                       GRect(box.origin.x, box.origin.y + c.digit_y, c.box_w, 34),
                        GTextOverflowModeFill, GTextAlignmentCenter, NULL);
   }
 
   const bool last = (s_entry.cursor == CODE_DIGITS - 1);
   graphics_context_set_text_color(ctx, GColorDarkGray);
   graphics_draw_text(ctx, last ? "Select: show buses" : "Select: next digit",
-                     fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(0, 152, bounds.size.w, 22),
+                     fonts_get_system_font(FONT_KEY_GOTHIC_18),
+                     GRect(0, c.hint_y, bounds.size.w, c.hint_h),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
   graphics_draw_text(ctx, "Back: previous digit", fonts_get_system_font(FONT_KEY_GOTHIC_18),
-                     GRect(0, 174, bounds.size.w, 22), GTextOverflowModeFill,
+                     GRect(0, c.hint_y + c.hint_h, bounds.size.w, c.hint_h), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
 }
 
