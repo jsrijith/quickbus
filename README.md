@@ -213,7 +213,7 @@ The screenshots in `docs/images/` come from the emulator (`pebble screenshot`), 
 | `src/c/` | The watch app: `main.c`, plus `ui/`, `model/`, `comms/`, `storage/` and `util/` |
 | `src/pkjs/` | The phone side, including the settings page (`config.js`, `config_style.js`) |
 | `tests/` | Watch tests (`c/`), phone tests (`pkjs/`), and shared fixtures (`fixtures/`) |
-| `scripts/` | `check.sh` (all tests), the live LTA scripts, `add_border.py` for screenshots, `menu_icon.py`, which draws the launcher icon and the README's copies, and `release.sh` and `release_notes.py` for releases |
+| `scripts/` | `check.sh` (all tests), the live LTA scripts, `add_border.py` for screenshots, `menu_icon.py`, which draws the launcher icon and the README's copies, `store_assets.py`, which makes the appstore's icons and screenshots (see `docs/store-listing.md`), and `release.sh` and `release_notes.py` for releases |
 | `package.json` | App name, version, watch platform, message keys and permissions |
 | `wscript` | The build, which runs the tests first |
 | `.github/` | The build check and release workflows, and the release notes' template |
