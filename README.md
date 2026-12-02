@@ -191,7 +191,7 @@ node scripts/lta_arrivals.js 01012 10,14   # live arrivals at a stop
 node scripts/lta_stops.js                  # download LTA's stop list and report its size
 ```
 
-The screenshots in `docs/images/` come from the emulator (`pebble screenshot`), framed with `python3 scripts/add_border.py <in.png> <out.png>`.
+The screenshots in `docs/images/` (Pebble Time 2) and `docs/images/flint/` (Pebble 2 Duo) come from the emulator (`pebble screenshot`), framed with `python3 scripts/add_border.py <in.png> <out.png>`.
 
 ### How it fits together
 

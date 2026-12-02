@@ -4,7 +4,7 @@
 
 ## Install
 
-QuickBus runs on the **Pebble Time 2**, with the **Pebble** app on an **Android** phone.
+QuickBus runs on the **Pebble Time 2** and **Pebble 2 Duo**, with the **Pebble** app on an **Android** phone.
 
 1. On your phone, download `quickbus.pbw` below.
 2. Open it and choose the **Pebble** app, which installs QuickBus on your watch.
