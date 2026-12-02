@@ -1,0 +1,33 @@
+# Dependabot version updates: once a month, opens pull requests to bring the GitHub Actions in
+# .github/workflows/ and the npm packages in package.json up to date. Security fixes come
+# separately, as soon as a problem is known (Dependabot security updates, in the repo's settings).
+#
+# The pebble-tool and SDK versions in the workflows' env: aren't seen here; update them by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # A release is suggested only once it is a week old, so a bad one has time to be pulled.
+    cooldown:
+      default-days: 7
+    # "ci(deps): bump ...": not a change users notice, so release.sh doesn't raise the version.
+    commit-message:
+      prefix: ci
+      include: scope
+    # Every action bump in one pull request.
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    # "build(deps): bump ...".
+    commit-message:
+      prefix: build
+      include: scope
