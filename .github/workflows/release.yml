@@ -39,7 +39,7 @@ jobs:
       # A tag push has no inputs, so it publishes; a run by hand publishes only when asked to.
       PUBLISH: ${{ github.ref_type == 'tag' && inputs.dry_run != true }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # all history, for the commits since the last release
 
@@ -62,7 +62,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
@@ -73,7 +73,7 @@ jobs:
       # The same cache as the build check, which a tag's run can read.
       - name: Cache the Pebble SDK
         id: sdk-cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/pebble-sdk/SDKs
           key: pebble-sdk-${{ env.PEBBLE_SDK_VERSION }}-py3.13-${{ runner.os }}
@@ -96,7 +96,7 @@ jobs:
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the .pbw and notes
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ github.ref_name }}-${{ github.sha }}
           path: |
