@@ -4,7 +4,7 @@ What's new in each release, written for people who use QuickBus. Each release's 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
-## Unreleased
+## 0.2.0
 
 - **Pebble 2 Duo.** QuickBus now runs on the Pebble 2 Duo as well as the Pebble Time 2. On its black-and-white screen, how full a bus is shows as no bar (seats), an outlined bar (standing room) or a solid bar (limited standing).
 
