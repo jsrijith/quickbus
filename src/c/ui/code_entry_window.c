@@ -3,6 +3,7 @@
 #include <pebble.h>
 
 #include "ui/screen.h"
+#include "ui/theme.h"
 #include "util/code_entry.h"
 
 #define ARROW_SIZE 6
@@ -48,25 +49,26 @@ static void canvas_update(Layer *layer, GContext *ctx) {
     const bool selected = (i == s_entry.cursor);
 
     if (selected) {
-      graphics_context_set_fill_color(ctx, GColorPictonBlue);
+      graphics_context_set_fill_color(ctx, THEME_PICKED_BG);
       graphics_fill_rect(ctx, box, 4, GCornersAll);
       graphics_context_set_fill_color(ctx, GColorBlack);
       const int cx = box.origin.x + c.box_w / 2;
       draw_arrow(ctx, cx, box.origin.y - 10, -1);
       draw_arrow(ctx, cx, box.origin.y + c.box_h + 10, 1);
     } else {
-      graphics_context_set_stroke_color(ctx, GColorDarkGray);
+      graphics_context_set_stroke_color(ctx, THEME_HINT);
       graphics_draw_round_rect(ctx, box, 4);
     }
 
     char digit[2] = {(char)('0' + s_entry.digits[i]), '\0'};
+    graphics_context_set_text_color(ctx, selected ? THEME_PICKED_FG : GColorBlack);
     graphics_draw_text(ctx, digit, digit_font,
                        GRect(box.origin.x, box.origin.y + c.digit_y, c.box_w, 34),
                        GTextOverflowModeFill, GTextAlignmentCenter, NULL);
   }
 
   const bool last = (s_entry.cursor == CODE_DIGITS - 1);
-  graphics_context_set_text_color(ctx, GColorDarkGray);
+  graphics_context_set_text_color(ctx, THEME_HINT);
   graphics_draw_text(ctx, last ? "Select: show buses" : "Select: next digit",
                      fonts_get_system_font(FONT_KEY_GOTHIC_18),
                      GRect(0, c.hint_y, bounds.size.w, c.hint_h),
@@ -120,7 +122,7 @@ static void window_load(Window *window) {
   const GRect bounds = layer_get_bounds(root);
 
   s_status_bar = status_bar_layer_create();
-  status_bar_layer_set_colors(s_status_bar, GColorOxfordBlue, GColorWhite);
+  status_bar_layer_set_colors(s_status_bar, THEME_BAR_BG, THEME_BAR_FG);
   layer_add_child(root, status_bar_layer_get_layer(s_status_bar));
 
   s_canvas = layer_create(GRect(0, STATUS_BAR_LAYER_HEIGHT, bounds.size.w,

@@ -2,6 +2,8 @@
 
 #include <pebble.h>
 
+#include "ui/theme.h"
+
 #define HEADER_HEIGHT 28
 #define ROW_HEIGHT 52
 #define MARGIN 6
@@ -40,8 +42,7 @@ static int16_t get_cell_height(MenuLayer *menu, MenuIndex *index, void *context)
 // The same dark blue title bar as every other screen.
 static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void *context) {
   const GRect bounds = layer_get_bounds(cell);
-  graphics_context_set_fill_color(ctx, GColorOxfordBlue);
-  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
+  theme_fill_header(ctx, bounds);
   graphics_context_set_text_color(ctx, GColorWhite);
   graphics_draw_text(ctx, "More", fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
                      GRect(MARGIN, 2, bounds.size.w - 2 * MARGIN, 22), GTextOverflowModeFill,
@@ -50,6 +51,7 @@ static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void
 
 static void draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *context) {
   if (index->row < ITEM_COUNT) {
+    theme_draw_selection(ctx, cell);
     menu_cell_basic_draw(ctx, cell, ITEMS[index->row].title, ITEMS[index->row].subtitle, NULL);
   }
 }
@@ -68,7 +70,7 @@ static void window_load(Window *window) {
   const GRect bounds = layer_get_bounds(root);
 
   s_status_bar = status_bar_layer_create();
-  status_bar_layer_set_colors(s_status_bar, GColorOxfordBlue, GColorWhite);
+  status_bar_layer_set_colors(s_status_bar, THEME_BAR_BG, THEME_BAR_FG);
   layer_add_child(root, status_bar_layer_get_layer(s_status_bar));
 
   s_menu = menu_layer_create(GRect(0, STATUS_BAR_LAYER_HEIGHT, bounds.size.w,
@@ -81,7 +83,7 @@ static void window_load(Window *window) {
     .draw_row = draw_row,
     .select_click = select_click,
   });
-  menu_layer_set_highlight_colors(s_menu, GColorPictonBlue, GColorBlack);
+  menu_layer_set_highlight_colors(s_menu, THEME_HIGHLIGHT_BG, THEME_HIGHLIGHT_FG);
   menu_layer_set_click_config_onto_window(s_menu, window);
   layer_add_child(root, menu_layer_get_layer(s_menu));
 }

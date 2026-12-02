@@ -1,6 +1,6 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/icon-dark.png"><img src="docs/images/icon.png" alt="" width="40" height="40"></picture> QuickBus
 
-Singapore bus arrival times on your Pebble Time 2, in one click.
+Singapore bus arrival times on your Pebble Time 2 or Pebble 2 Duo, in one click.
 
 Choose up to four bus stops and the buses you take from each. Open QuickBus and your stops are on screen at once, with live arrival times from the Land Transport Authority (LTA). Nearby stops, bookmarks and a search by stop code are one button away.
 
@@ -28,7 +28,7 @@ Choose up to four bus stops and the buses you take from each. Open QuickBus and 
 - **One-click arrivals.** The home screen shows your chosen stops and buses as soon as the app opens. The last times are kept on the watch, so they show at once while fresh ones load.
 - **Only the buses you care about.** For each stop, list just the services you take, in the order you want them.
 - **Live and up to date.** Times refresh every 30 seconds while the app is open, and count down by the minute in between. Buses that have left drop off the list.
-- **How full each bus is.** A coloured bar under each time shows the load: green for seats available, amber for standing room, red for limited standing.
+- **How full each bus is.** A bar under each time shows the load: green for seats available, amber for standing room, red for limited standing. On the black-and-white Pebble 2 Duo: no bar for seats, an outlined bar for standing room, a solid bar for limited standing.
 - **Nearby.** The stops closest to you, with their distance, using your phone's location.
 - **Bookmarks.** Save any stop with a long press, and find it again under Bookmarks.
 - **Search by code.** Enter a stop's five-digit code to see every bus that calls there.
@@ -36,7 +36,7 @@ Choose up to four bus stops and the buses you take from each. Open QuickBus and 
 
 ## What you need
 
-- A **Pebble Time 2** watch.
+- A **Pebble Time 2** or **Pebble 2 Duo** watch.
 - An **Android** phone with the **Pebble app**, paired with the watch. QuickBus has not been tested with the iPhone app.
 - An internet connection on the phone.
 - An **LTA DataMall API key** (see [Getting an LTA DataMall key](#getting-an-lta-datamall-key)).
@@ -100,7 +100,7 @@ Each row shows the service number, then the next three buses in minutes.
 - **60+**: an hour or more away.
 - **-**: no bus expected.
 
-The bar under each time shows how full that bus is: **green** seats available, **amber** standing room, **red** limited standing.
+The bar under each time shows how full that bus is: **green** seats available, **amber** standing room, **red** limited standing. On the Pebble 2 Duo, which is black and white: **no bar** seats available, an **outlined bar** standing room, a **solid bar** limited standing.
 
 The thin line under the clock shows the state of the times: **Loading...**, **Updating...**, **Updated 22:07**, or **No phone. Saved 12 min ago** when the phone is out of reach.
 
@@ -162,13 +162,14 @@ QuickBus is a Pebble watchapp written in **C** for the watch, with a phone side 
 git clone https://github.com/jsrijith/quickbus.git
 cd quickbus
 pebble build                              # runs every test first, then builds build/quickbus.pbw
-pebble install --emulator emery           # run in the emulator
+pebble install --emulator emery           # run in the emulator (Pebble Time 2)
+pebble install --emulator flint           # or as the Pebble 2 Duo
 pebble install --phone <phone-ip> --logs  # install on your watch, and show the logs
 ```
 
 To install on a watch, turn on the **developer connection** in the Pebble app (on Android, in the **Devices** tab), and use the phone's IP address.
 
-In the emulator, open the settings page with `pebble emu-app-config --emulator emery` and enter your own key.
+In the emulator, open the settings page with `pebble emu-app-config --emulator emery` (or `flint`) and enter your own key. Each emulator keeps its own settings. In WSL, install `wslu` and set `BROWSER=wslview` so the page opens in your Windows browser.
 
 ### Tests
 

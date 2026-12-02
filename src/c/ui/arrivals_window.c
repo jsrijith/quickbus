@@ -3,6 +3,8 @@
 #include <pebble.h>
 
 #include "ui/screen.h"
+#include "ui/theme.h"
+#include "model/load_style.h"
 #include "util/time_fmt.h"
 
 #define HEADER_HEIGHT 22
@@ -69,6 +71,7 @@ static const BusRow *bus_at(const StopArrivals *stop, uint16_t row) {
 
 // --- Drawing ------------------------------------------------------------------
 
+#ifdef PBL_COLOR
 // The colour of the bar under a time, from how full that bus is (LTA's
 // suggested green, amber and red).
 static GColor load_color(uint8_t load) {
@@ -79,13 +82,44 @@ static GColor load_color(uint8_t load) {
     default:                return GColorClear;
   }
 }
+#endif
+
+// The bar under one time, showing how full that bus is: LTA's colours on
+// colour watches; on black and white, nothing for seats, an outline for
+// standing room and a solid bar for limited standing, drawn in the row's
+// text colour so it shows on the selected row too.
+static void draw_load_bar(GContext *ctx, const Layer *cell, GRect box, uint8_t load) {
+  const GRect bar = GRect(box.origin.x + 8, ROW_HEIGHT - LOAD_BAR_HEIGHT - 3,
+                          box.size.w - 16, LOAD_BAR_HEIGHT);
+#ifdef PBL_COLOR
+  const GColor color = load_color(load);
+  if (!gcolor_equal(color, GColorClear)) {
+    graphics_context_set_fill_color(ctx, color);
+    graphics_fill_rect(ctx, bar, 1, GCornersAll);
+  }
+#else
+  const GColor ink = menu_cell_layer_is_highlighted(cell) ? THEME_HIGHLIGHT_FG : GColorBlack;
+  switch (load_style(load)) {
+    case LOAD_STYLE_OUTLINE:
+      graphics_context_set_stroke_color(ctx, ink);
+      graphics_draw_rect(ctx, GRect(bar.origin.x, bar.origin.y - 1, bar.size.w, bar.size.h + 1));
+      break;
+    case LOAD_STYLE_SOLID:
+      graphics_context_set_fill_color(ctx, ink);
+      graphics_fill_rect(ctx, GRect(bar.origin.x, bar.origin.y - 1, bar.size.w, bar.size.h + 1),
+                         0, GCornerNone);
+      break;
+    default:
+      break;
+  }
+#endif
+}
 
 // "Name - Code": the stop's name on the left, its code on the right.
 static void draw_stop_header(GContext *ctx, const Layer *cell, const StopArrivals *stop) {
   const GRect bounds = layer_get_bounds(cell);
-  graphics_context_set_fill_color(ctx, GColorOxfordBlue);
-  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
-  graphics_context_set_text_color(ctx, GColorWhite);
+  theme_fill_header(ctx, bounds);
+  graphics_context_set_text_color(ctx, THEME_BAR_FG);
 
   const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
   const GRect code_box = GRect(bounds.size.w - 48 - MARGIN, -1, 48, 22);
@@ -101,7 +135,7 @@ static void draw_stop_header(GContext *ctx, const Layer *cell, const StopArrival
     };
     GPathInfo info = {.num_points = 5, .points = (GPoint *)ribbon};
     GPath *path = gpath_create(&info);
-    graphics_context_set_fill_color(ctx, GColorChromeYellow);
+    graphics_context_set_fill_color(ctx, THEME_RIBBON);
     gpath_draw_filled(ctx, path);
     gpath_destroy(path);
     name_right = x - MARGIN;
@@ -139,14 +173,7 @@ static void draw_bus_row(GContext *ctx, const Layer *cell, LayoutScreen screen,
     const GRect box = GRect(times_x + i * column_w, -1, column_w, 28);
     graphics_draw_text(ctx, text, font, box, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 
-    const GColor color = load_color(bus >= 0 ? row->load[bus] : BUS_LOAD_UNKNOWN);
-    if (!gcolor_equal(color, GColorClear)) {
-      graphics_context_set_fill_color(ctx, color);
-      graphics_fill_rect(ctx,
-                         GRect(box.origin.x + 8, ROW_HEIGHT - LOAD_BAR_HEIGHT - 3,
-                               column_w - 16, LOAD_BAR_HEIGHT),
-                         1, GCornersAll);
-    }
+    draw_load_bar(ctx, cell, box, bus >= 0 ? row->load[bus] : BUS_LOAD_UNKNOWN);
   }
 }
 
@@ -254,6 +281,7 @@ static void draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *c
       const StopArrivals *stop = stop_group_stop(w->stops, index->section);
       const BusRow *row = bus_at(stop, index->row);
       if (row != NULL) {
+        theme_draw_selection(ctx, cell);
         draw_bus_row(ctx, cell, w->screen, row);
       } else {
         draw_note_row(ctx, cell, stop->note);
@@ -264,6 +292,7 @@ static void draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *c
       draw_message_row(ctx, cell, stop_group_note(w->stops));
       break;
     case SECTION_MORE:
+      theme_draw_selection(ctx, cell);
       menu_cell_basic_draw(ctx, cell, "More", "Nearby, bookmarks, search", NULL);
       break;
     default:
@@ -375,15 +404,15 @@ static void window_load(Window *window) {
   w->screen = screen_of(window);
 
   w->status_bar = status_bar_layer_create();
-  status_bar_layer_set_colors(w->status_bar, GColorOxfordBlue, GColorWhite);
+  status_bar_layer_set_colors(w->status_bar, THEME_BAR_BG, THEME_BAR_FG);
   layer_add_child(root, status_bar_layer_get_layer(w->status_bar));
 
   // A thin line under the time for "Loading...", "Updated 20:41" and the like,
   // in the status bar's colours so it reads as part of it.
   w->status_line = text_layer_create(GRect(0, STATUS_BAR_LAYER_HEIGHT, bounds.size.w,
                                            STATUS_LINE_HEIGHT));
-  text_layer_set_background_color(w->status_line, GColorOxfordBlue);
-  text_layer_set_text_color(w->status_line, GColorWhite);
+  text_layer_set_background_color(w->status_line, THEME_BAR_BG);
+  text_layer_set_text_color(w->status_line, THEME_BAR_FG);
   text_layer_set_font(w->status_line, fonts_get_system_font(FONT_KEY_GOTHIC_14));
   text_layer_set_text_alignment(w->status_line, GTextAlignmentCenter);
   layer_add_child(root, text_layer_get_layer(w->status_line));
@@ -400,7 +429,7 @@ static void window_load(Window *window) {
     .select_click = select_click,
   });
   menu_layer_set_normal_colors(w->menu, GColorWhite, GColorBlack);
-  menu_layer_set_highlight_colors(w->menu, GColorPictonBlue, GColorBlack);
+  menu_layer_set_highlight_colors(w->menu, THEME_HIGHLIGHT_BG, THEME_HIGHLIGHT_FG);
   // Up and Down scroll (wrapping at the ends), Select picks: see Buttons.
   window_set_click_config_provider_with_context(window, click_config, w);
   layer_add_child(root, menu_layer_get_layer(w->menu));

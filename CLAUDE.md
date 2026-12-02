@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-QuickBus is a Pebble watchapp for Singapore bus arrival times, built step by step to learn Pebble development. Open it and it shows the arrivals for your preset stop and buses. It targets the Pebble Time 2 (`emery`, 200x228, 64 colours).
+QuickBus is a Pebble watchapp for Singapore bus arrival times, built step by step to learn Pebble development. Open it and it shows the arrivals for your preset stop and buses. It targets the Pebble Time 2 (`emery`, 200x228, 64 colours) and the Pebble 2 Duo (`flint`, 144x168, black and white, 64 KB), with the Pebble Round 2 (`gabbro`, 260x260 round, colour) to follow. Design every UI change for all of them.
 
 ## Commands
 
@@ -8,7 +8,7 @@ Run these from WSL. `pebble` is in `~/.local/bin` (pebble-tool, installed with `
 
 ```bash
 pebble build                         # build build/quickbus.pbw
-pebble install --emulator emery      # run in the emulator (window via WSLg)
+pebble install --emulator emery      # run in the emulator (window via WSLg); also flint
 pebble install --phone <phone-ip>    # install on the watch through the Android Pebble app
 pebble logs --phone <phone-ip>       # watch and phone logs
 ```
@@ -36,6 +36,7 @@ The watch has no internet. Phone-side PebbleKit JS (`src/pkjs/`) calls LTA DataM
 - The phone sends arrival times as epoch seconds, and the watch works out the minutes from its own clock.
 - In C, each module has one job and a header: UI code never calls AppMessage, and comms code never touches layers.
 - C folders: `util/` and `model/` are pure (no `<pebble.h>`, tested on the PC), `ui/` holds windows, `comms/` holds AppMessage, `storage/` holds the watch's own saved data (the last home screen), and `main.c` wires them together and decides which screen opens when. Include other files by their path from `src/c/`, such as `"model/arrivals.h"` (`wscript` adds `src/c` to the include path).
+- **Each watch:** colours come from `ui/theme.h` (`PBL_IF_COLOR_ELSE`), and sizes from `util/layout.c`, which works them out from the screen's width, height and shape and is tested on the PC (`test_layout.c` locks emery's numbers). Never use colour as a stand-in for screen size.
 - Windows read data that the caller owns, and are told to redraw with a `*_refresh()` call. A window subscribes to the tick timer in `appear` and unsubscribes in `disappear`.
 - Message keys are defined once, in `package.json` `messageKeys`.
 - **Message types:** every `Cmd` value is listed in `CMD` in `src/pkjs/protocol.js` and repeated as `CMD_*` in `src/c/comms/comms.c`. Add a new one to both.
@@ -55,7 +56,7 @@ The source is LTA's API User Guide (version 6.11, 30 Oct 2026), section 2.1:
 
 - `GET https://datamall2.mytransport.sg/ltaodataservice/v3/BusArrival?BusStopCode=<5 digits>`, with the key in the `AccountKey` header. The data updates every 20 seconds.
 - Each service has `NextBus`, `NextBus2` and `NextBus3`. A slot with no bus has blank strings. A service that isn't running is **left out of the response**, and the response can be empty during maintenance. So a chosen bus with no data still gets a row, shown as `- - -`.
-- LTA's advice for apps, which QuickBus follows: round minutes **down**, and colour the load green (SEA), amber (SDA) and red (LSD).
+- LTA's advice for apps, which QuickBus follows: round minutes **down**, and colour the load green (SEA), amber (SDA) and red (LSD). Black-and-white watches draw no bar, an outlined bar and a solid bar instead (`model/load_style.c`).
 
 ## Workflow
 
