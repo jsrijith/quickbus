@@ -47,6 +47,8 @@ Privacy: your key stays on your phone and is sent only to LTA DataMall. Location
 
 Contains information from LTA DataMall, made available under the terms of the Singapore Open Data Licence version 1.0. QuickBus is an independent, open-source project (MIT). It isn't affiliated with or endorsed by the Land Transport Authority, and bus times are shown as LTA publishes them, without guarantee.
 
+QuickBus was built with the help of Claude, Anthropic's AI assistant.
+
 Setup guide and source: https://github.com/jsrijith/quickbus
 
 ## Website / source code
